@@ -12,11 +12,13 @@ import type {
 } from '../../../lib/domains/pickup.ts';
 import { listAccountDirectory } from '../../../lib/governance/governanceQueries.ts';
 import type { GovernanceAccountRecord } from '../../../lib/governance/governanceTypes.ts';
+import { PickupDismissalPolicyCard } from './PickupDismissalPolicyCard.tsx';
 import { PickupOutboxHealthCard } from './PickupOutboxHealthCard.tsx';
 import { resolvePickupReasonText } from './pickupDisplayMessages.ts';
 
 export interface PickupAdminControlsPanelProps {
   currentUserId?: string | null;
+  onPolicySaved?: () => void;
   currentRole: AccountRole;
   pickupAvailability: PickupAvailabilityStatus;
   t: (key: TranslationKey) => string;
@@ -36,7 +38,7 @@ export interface PickupAdminControlsPanelProps {
 const RELEASE_ELIGIBLE_ROLES = new Set<AccountRole>(['APP_ADMIN', 'MANAGER', 'ADMINISTRATIVE_PERSONNEL']);
 
 export const PickupAdminControlsPanel: React.FC<PickupAdminControlsPanelProps> = ({
-  currentUserId, currentRole, pickupAvailability, t,
+  currentUserId, currentRole, pickupAvailability, t, onPolicySaved,
   isProvisioningPickup = false, isUpdatingReleaseAuthority = false, pickupAdminNotice = null,
   pickupOutboxSummary = null, isLoadingPickupOutbox = false, isRetryingPickupOutbox = false,
   onProvisionCycles, onRevokeReleaseAuthority, onReinstateReleaseAuthority,
@@ -70,7 +72,7 @@ export const PickupAdminControlsPanel: React.FC<PickupAdminControlsPanelProps> =
     return () => { active = false; };
   }, [canManageAuthority, pickupAvailability]);
 
-  if ((!canProvision && !canManageAuthority && !canInspectOutbox) || pickupAvailability === 'UNAVAILABLE' || pickupAvailability === 'UNAUTHORIZED') {
+  if ((!canProvision && !canManageAuthority && !canInspectOutbox && currentRole !== 'APP_ADMIN') || pickupAvailability === 'UNAVAILABLE' || pickupAvailability === 'UNAUTHORIZED') {
     return null;
   }
 
@@ -79,6 +81,9 @@ export const PickupAdminControlsPanel: React.FC<PickupAdminControlsPanelProps> =
 
   return (
     <div className="space-y-3" data-testid="pickup-admin-controls-panel">
+      {currentRole === 'APP_ADMIN' && (
+        <PickupDismissalPolicyCard key={currentUserId ?? 'none'} onSaved={onPolicySaved} />
+      )}
       {canProvision && onProvisionCycles && (
         <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111111] p-4 flex flex-wrap items-center justify-between gap-3">
           <div className="text-xs text-gray-600 dark:text-gray-300">
