@@ -2346,7 +2346,10 @@ isOneToOne: false
 "list_my_teacher_subject_allocations":
 { Args: { "p_class_id"?: string }; Returns: Json
                            },
-"list_school_classes_with_rosters":
+"list_pickup_dismissal_policies":
+ { Args: { "p_include_expired"?: boolean }; Returns: Json
+                            },
+ "list_school_classes_with_rosters":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "list_school_students":
