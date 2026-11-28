@@ -1,9 +1,11 @@
 import React from 'react';
 import { AlertCircle, Lock, Users } from 'lucide-react';
 import { pickText } from '../../../i18n/homepages';
+import { ClassSessionTimingBar } from './ClassSessionTimingBar';
 import { RegisterAuditTrailPanel } from './RegisterAuditTrailPanel';
 import { RegisterHeaderControls } from './RegisterHeaderControls';
 import { RegisterRosterTable } from './RegisterRosterTable';
+import { useClassSessionTiming } from './useClassSessionTiming';
 import { useStaffAttendanceRegister } from './useStaffAttendanceRegister';
 
 export interface StaffAttendanceRegisterPanelProps {
@@ -32,6 +34,19 @@ export const StaffAttendanceRegisterPanel: React.FC<StaffAttendanceRegisterPanel
     visibleRegister,
     showAuditPanel,
   } = reg;
+
+  const canManageClassTiming = Boolean(
+    reg.activeClassId &&
+      ((isTeacher && !isHydratingSchoolData && classesBackendStatus === 'READY' && teacherAssignedClasses.length > 0) ||
+        (isOffice && Boolean(officeSyncedData) && !reg.activeClassArchived)),
+  );
+  const sessionTiming = useClassSessionTiming({
+    activeClassId: reg.activeClassId,
+    schoolDate: reg.schoolDate,
+    canManageTiming: canManageClassTiming,
+    language,
+    onTimingAdjusted: reg.onAttendanceSubmitted,
+  });
 
   if (!isTeacher && !isOffice) {
     return (
@@ -246,6 +261,23 @@ export const StaffAttendanceRegisterPanel: React.FC<StaffAttendanceRegisterPanel
         loadRegister={reg.loadRegister}
         discardConflictDraftAndReload={reg.discardConflictDraftAndReload}
       />
+
+      {canManageClassTiming && (
+        <ClassSessionTimingBar
+          timing={sessionTiming.timing}
+          status={sessionTiming.status}
+          isToday={sessionTiming.isToday}
+          isAdjusting={sessionTiming.isAdjusting}
+          isSavingRegister={reg.isSaving}
+          errorMessage={sessionTiming.errorMessage}
+          feedback={sessionTiming.feedback}
+          language={language}
+          onExtend15m={sessionTiming.extend15m}
+          onExtend1h={sessionTiming.extend1h}
+          onReset={sessionTiming.resetTiming}
+          onRetry={() => void sessionTiming.reloadTiming()}
+        />
+      )}
 
       {visibleRegister && (
         <div className="space-y-4">

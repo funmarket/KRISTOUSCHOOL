@@ -56,13 +56,14 @@ interface UseRegisterDraftAndSaveParams {
   mountedRef: MutableRefObject<boolean>; auditRegisterIdRef: MutableRefObject<string>;
   invalidateAuditState: (nextActorScopeKey: string) => void; showAuditPanel: boolean;
   loadAuditHistory: (registerId: string) => Promise<void>; onOfficeSaved: () => void;
+  onAttendanceSubmitted?: () => void;
 }
 
 export function useRegisterDraftAndSave(params: UseRegisterDraftAndSaveParams) {
   const {
     actorScopeKey, accessMode, isOffice, activeClassId, schoolDate, activeTeacherUserIdParam,
     canReadRegisterNow, language, t, mountedRef, auditRegisterIdRef,
-    invalidateAuditState, showAuditPanel, loadAuditHistory, onOfficeSaved,
+    invalidateAuditState, showAuditPanel, loadAuditHistory, onOfficeSaved, onAttendanceSubmitted,
   } = params;
 
   const [draftByStudentId, setDraftByStudentId] = useState<Record<string, AttendanceEntryDraft>>({});
@@ -361,6 +362,7 @@ export function useRegisterDraftAndSave(params: UseRegisterDraftAndSaveParams) {
 
       if (showAuditPanel && freshReadback.data.registerId) void loadAuditHistory(freshReadback.data.registerId);
       if (isOffice) onOfficeSaved();
+      if (submit) onAttendanceSubmitted?.();
     } finally {
       inFlightSaveRef.current = false;
       if (mountedRef.current) setIsSaving(false);

@@ -276,6 +276,7 @@ export const PickupBoardView: React.FC = () => {
             pickupCycles={pickupCycles}
             classesList={classesList}
             pickupAvailability={pickupAvailability}
+            pickupErrorCode={pickupErrorCode}
             pickupMutationState={pickupMutationState}
             isLoadingPickup={isLoadingPickup}
             isProvisioningPickup={isProvisioningPickup}

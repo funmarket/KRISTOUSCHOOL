@@ -15,6 +15,7 @@ import {
   type PickupOutboxRetryResult,
   type PickupOutboxSummary,
   type PickupProvisionResult,
+  type PickupReasonCode,
   type PickupReleaseAuthorityResult,
 } from '../../../lib/domains/pickup.ts';
 import { HOMEPAGE_COMMON_TEXT, pickText } from '../../../i18n/homepages.ts';
@@ -25,6 +26,8 @@ import {
   getPickupBadgeMeta,
   getPickupDeliveryBadgeMeta,
   resolvePickupReasonText,
+  resolvePickupStaffQueueEmptyCopy,
+  resolvePickupStaffQueueNonReadyCopy,
   resolvePickupWindowStatusLabel,
 } from './pickupDisplayMessages.ts';
 
@@ -36,6 +39,8 @@ export interface PickupStaffQueueSectionProps {
   pickupCycles: PickupCycleRecord[];
   classesList?: { id: string; name: string }[];
   pickupAvailability: PickupAvailabilityStatus;
+  pickupErrorCode?: PickupReasonCode | null;
+  hasDismissalSchedule?: boolean | null;
   pickupMutationState: Record<string, PickupMutationEntry>;
   isLoadingPickup: boolean;
   isProvisioningPickup?: boolean;
@@ -56,6 +61,7 @@ export interface PickupStaffQueueSectionProps {
 
 export const PickupStaffQueueSection: React.FC<PickupStaffQueueSectionProps> = ({
   currentUserId, language, t, currentRole, pickupCycles, classesList = [], pickupAvailability,
+  pickupErrorCode = null, hasDismissalSchedule = null,
   pickupMutationState, isLoadingPickup, isProvisioningPickup, isUpdatingReleaseAuthority,
   pickupAdminNotice, pickupOutboxSummary, isLoadingPickupOutbox, isRetryingPickupOutbox,
   onRefresh, onConfirmRelease, onVerifyReceipt,
@@ -100,6 +106,17 @@ export const PickupStaffQueueSection: React.FC<PickupStaffQueueSectionProps> = (
   const filteredCycles =
     stateFilter === 'ALL' ? classScopedCycles : classScopedCycles.filter((c) => c.state === stateFilter);
   const isStaffWithoutDefaultRelease = currentRole === 'SCHOOL_STAFF' || currentRole === 'TEACHER';
+  const emptyQueueCopy = resolvePickupStaffQueueEmptyCopy({
+    scheduleUnavailable:
+      hasDismissalSchedule === false ||
+      pickupErrorCode === 'schedule_unavailable' ||
+      (pickupAdminNotice?.ok === false && pickupAdminNotice.errorCode === 'schedule_unavailable'),
+    isFilteredEmpty: stateFilter !== 'ALL' && classScopedCycles.length > 0,
+    totalScopedCount: classScopedCycles.length,
+    language,
+    t,
+  });
+  const nonReadyCopy = resolvePickupStaffQueueNonReadyCopy(language);
 
   return (
     <div className="space-y-4" data-testid="pickup-staff-section">
@@ -149,32 +166,30 @@ export const PickupStaffQueueSection: React.FC<PickupStaffQueueSectionProps> = (
       )}
 
       <PickupAdminControlsPanel
-        currentUserId={currentUserId}
-        currentRole={currentRole}
-        pickupAvailability={pickupAvailability}
-        t={t}
-        isProvisioningPickup={isProvisioningPickup}
-        isUpdatingReleaseAuthority={isUpdatingReleaseAuthority}
-        pickupAdminNotice={pickupAdminNotice}
-        pickupOutboxSummary={pickupOutboxSummary}
-        isLoadingPickupOutbox={isLoadingPickupOutbox}
-        isRetryingPickupOutbox={isRetryingPickupOutbox}
-        onProvisionCycles={onProvisionCycles}
-        onRevokeReleaseAuthority={onRevokeReleaseAuthority}
-        onReinstateReleaseAuthority={onReinstateReleaseAuthority}
-        onRefreshOutboxSummary={onRefreshOutboxSummary}
+        currentUserId={currentUserId} currentRole={currentRole} pickupAvailability={pickupAvailability} t={t}
+        isProvisioningPickup={isProvisioningPickup} isUpdatingReleaseAuthority={isUpdatingReleaseAuthority}
+        pickupAdminNotice={pickupAdminNotice} pickupOutboxSummary={pickupOutboxSummary}
+        isLoadingPickupOutbox={isLoadingPickupOutbox} isRetryingPickupOutbox={isRetryingPickupOutbox}
+        onProvisionCycles={onProvisionCycles} onRevokeReleaseAuthority={onRevokeReleaseAuthority}
+        onReinstateReleaseAuthority={onReinstateReleaseAuthority} onRefreshOutboxSummary={onRefreshOutboxSummary}
         onRetryFailedOutbox={onRetryFailedOutbox}
       />
 
       {pickupAvailability !== 'READY' ? (
-        <div className="bg-white dark:bg-[#111111] p-6 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-sm space-y-3">
-          <p className="text-xs text-gray-700 dark:text-gray-300 font-semibold">
-            {pickText({ ar: 'لوحة الاستلام الفوري في انتظار تفعيل خدمة الخادم (Supabase Pickup Queue).', fr: 'File d’attente de sortie en attente d’activation du service serveur (Supabase Pickup Queue).', en: 'Real-time pickup queue is awaiting the server-verified Supabase pickup contract.', es: 'La cola de recogida en tiempo real espera la activación del contrato de recogida verificado en Supabase.', de: 'Die Echtzeit-Abholwarteschlange wartet auf die Freischaltung des servergeprüften Supabase-Abholvertrags.', pt: 'A fila de recolha em tempo real aguarda a ativação do contrato de recolha verificado no Supabase.' }, language)}
-          </p>
-          <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
-            {pickText({ ar: 'لا يتم عرض أي سجلات تلاميذ تجريبية أو أزرار تسليم غير متصلة بالخادم. عند تفعيل العقد الخلفي، سيظهر هنا فقط التلاميذ الفعليون مع التحقق الإلزامي من هوية المستلم المخول وصلاحية الموظف قبل الانتقال الذري إلى حالة RELEASED.', fr: 'Aucun élève fictif ni bouton de remise non connecté au serveur n’est affiché. Dès le déploiement backend, seuls les élèves réels et les personnes autorisées vérifiées apparaîtront ici.', en: 'No mock student records or unverified release buttons are displayed in authenticated mode. Once the backend contract is deployed, only verified student pickup events and atomic staff release transitions will appear here.', es: 'No se muestran alumnos ficticios ni botones de entrega sin conexión al servidor. Una vez desplegado el contrato backend, aquí solo aparecerán eventos de recogida verificados y entregas atómicas del personal.', de: 'Im authentifizierten Modus werden keine fiktiven Schülerdatensätze oder ungeprüften Freigabe-Schaltflächen angezeigt. Nach Bereitstellung des Backends erscheinen hier nur verifizierte Abholereignisse.', pt: 'Não são apresentados registos fictícios de alunos nem botões de entrega não verificados. Após a implantação no servidor, apenas surgirão aqui eventos de recolha verificados e entregas atómicas.' }, language)}
-          </p>
-        </div>
+        isLoadingPickup ? (
+          <div data-testid="pickup-staff-loading" className="bg-white dark:bg-[#111111] p-6 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-sm text-xs font-semibold text-gray-600 dark:text-gray-300">
+            {t('loading')}
+          </div>
+        ) : pickupAvailability === 'ERROR' || pickupAvailability === 'UNAUTHORIZED' ? (
+          <div data-testid="pickup-staff-read-error" className="bg-white dark:bg-[#111111] p-6 rounded-3xl border border-red-200 dark:border-red-900 shadow-sm text-xs text-red-700 dark:text-red-300 font-semibold">
+            {pickupAvailability === 'UNAUTHORIZED' ? t('pickupStateDenied') : t('pickupStateUnknown')}
+          </div>
+        ) : (
+          <div className="bg-white dark:bg-[#111111] p-6 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-sm space-y-3">
+            <p className="text-xs text-gray-700 dark:text-gray-300 font-semibold">{nonReadyCopy.title}</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">{nonReadyCopy.body}</p>
+          </div>
+        )
       ) : (
         <div className="space-y-4">
           <div className="flex flex-wrap gap-2">
@@ -193,8 +208,8 @@ export const PickupStaffQueueSection: React.FC<PickupStaffQueueSectionProps> = (
           {filteredCycles.length === 0 ? (
             <div data-testid="pickup-staff-empty-state"
               className="bg-white dark:bg-[#111111] p-6 rounded-3xl border border-gray-200 dark:border-gray-800 text-xs text-gray-600 dark:text-gray-400 space-y-1.5">
-              <p className="font-bold text-gray-800 dark:text-gray-200">{t('pickupStateUnavailable')}</p>
-              <p>{t('pickupNoCycleNotice')}</p>
+              <p className="font-bold text-gray-800 dark:text-gray-200">{emptyQueueCopy.title}</p>
+              <p>{emptyQueueCopy.body}</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

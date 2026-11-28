@@ -46,6 +46,7 @@ export function useStaffAttendanceRegister({ onDirtyChange }: UseStaffAttendance
     classesError,
     isHydratingSchoolData,
     refreshSchoolData,
+    refreshPickupBoard,
   } = useApp();
 
   const accessMode = resolveAttendanceAccessMode(currentUser);
@@ -178,6 +179,10 @@ export function useStaffAttendanceRegister({ onDirtyChange }: UseStaffAttendance
     discovery.setOfficeReloadSeq((n) => n + 1);
   }, [discovery]);
 
+  const onAttendanceSubmitted = useCallback(() => {
+    if (refreshPickupBoard) void refreshPickupBoard();
+  }, [refreshPickupBoard]);
+
   const draftAndSave = useRegisterDraftAndSave({
     actorScopeKey,
     accessMode,
@@ -194,6 +199,7 @@ export function useStaffAttendanceRegister({ onDirtyChange }: UseStaffAttendance
     showAuditPanel,
     loadAuditHistory,
     onOfficeSaved,
+    onAttendanceSubmitted,
   });
 
   const {
@@ -374,6 +380,7 @@ export function useStaffAttendanceRegister({ onDirtyChange }: UseStaffAttendance
     updatePupilMark,
     updatePupilComment,
     handleMarkAllRemainingPresent,
+    onAttendanceSubmitted,
     ...discovery,
     ...draftAndSave,
   };
