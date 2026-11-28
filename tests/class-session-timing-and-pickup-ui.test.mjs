@@ -236,7 +236,7 @@ test('P1-UI ClassSessionTimingBar: renders today controls, unconfigured state, a
     }),
   );
   assert.match(todayHtml, /16:00 – 16:45 \(Africa\/Tunis\)/);
-  assert.match(todayHtml, /\+15m/);
+  assert.match(todayHtml, /\+15 min/);
   assert.match(todayHtml, /class-timing-plus-15-btn/);
   assert.match(todayHtml, /class-timing-plus-60-btn/);
   assert.match(todayHtml, /class-timing-reset-btn/);
@@ -496,6 +496,7 @@ test('P1-UI Post-Submit Pickup Refresh: useRegisterDraftAndSave invokes onAttend
   const mountedRef = { current: true };
   const auditRegisterIdRef = { current: '' };
 
+  const invalidateAuditState = () => {};
   function SaveHarness() {
     hookApi = useRegisterDraftAndSave({
       actorScopeKey: 'TEACHER:t1',
@@ -509,7 +510,7 @@ test('P1-UI Post-Submit Pickup Refresh: useRegisterDraftAndSave invokes onAttend
       t: (k) => k,
       mountedRef,
       auditRegisterIdRef,
-      invalidateAuditState: () => {},
+      invalidateAuditState,
       showAuditPanel: false,
       loadAuditHistory: async () => {},
       onOfficeSaved: () => {},
