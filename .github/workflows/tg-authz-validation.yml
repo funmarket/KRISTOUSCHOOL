@@ -44,6 +44,8 @@ jobs:
           name: pickup-g3-database-types
           path: /tmp/pickup-g3-database.types.ts
           if-no-files-found: error
+      - name: Show generated schema diff for review (strict parity gate follows tests)
+        run: diff -u src/lib/database.types.ts /tmp/pickup-g3-database.types.ts || [ "$?" -eq 1 ]
       - name: Run PostgreSQL authorization tests
         run: bun run db:test
       - name: Run P1 real PostgreSQL concurrency scenarios

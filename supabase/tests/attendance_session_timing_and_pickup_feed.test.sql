@@ -36,8 +36,8 @@ select ('10000000-0000-4000-9500-'||lpad((n+40)::text,12,'0'))::uuid,('10000000-
 insert into public.pickup_cycles(cycle_id,student_id,school_date,class_id,academic_year_id,membership_id,dismissal_policy_id,policy_revision)
 select '10000000-0000-4000-9500-000000000060','10000000-0000-4000-9500-000000000034',(clock_timestamp() at time zone 'Africa/Tunis')::date-1,
  '10000000-0000-4000-9500-000000000020',academic_year_id,'10000000-0000-4000-9500-000000000044','10000000-0000-4000-9500-000000000053',1 from public.school_classes where id='10000000-0000-4000-9500-000000000020';
-insert into public.early_departure_requests(id,student_id,requested_by,collector_id,reason,status,reviewed_by,reviewed_at,review_reason,completed_at,released_by_user_id,school_date)
-values('10000000-0000-4000-9500-000000000080','10000000-0000-4000-9500-000000000035','10000000-0000-4000-9500-000000000006','10000000-0000-4000-9500-000000000075','P1 synthetic completed departure','COMPLETED','10000000-0000-4000-9500-000000000001',now(),'Verified',now(),'10000000-0000-4000-9500-000000000001',(clock_timestamp() at time zone 'Africa/Tunis')::date);
+insert into public.early_departure_requests(id,student_id,membership_id,requested_by,collector_id,reason,status,reviewed_by,reviewed_at,review_reason,completed_at,released_by_user_id,school_date)
+values('10000000-0000-4000-9500-000000000080','10000000-0000-4000-9500-000000000035','10000000-0000-4000-9500-000000000045','10000000-0000-4000-9500-000000000006','10000000-0000-4000-9500-000000000075','P1 synthetic completed departure','COMPLETED','10000000-0000-4000-9500-000000000001',now(),'Verified',now(),'10000000-0000-4000-9500-000000000001',(clock_timestamp() at time zone 'Africa/Tunis')::date);
 -- P1_FIXTURE_END
 
 -- Freeze only the private server-clock dependency inside this rolled-back test.
