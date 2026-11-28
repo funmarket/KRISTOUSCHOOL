@@ -477,6 +477,90 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"class_session_timing_events": {
+                  Row: {
+                    "action": string,"actor_role": Database["public"]['Enums']["app_role"],"actor_user_id": string,"class_id": string,"delta_minutes": number,"effective_closes_at": string | null,"effective_opens_at": string | null,"id": string,"new_version": number,"occurred_at": string,"previous_version": number,"reason": string | null,"request_id": string,"school_date": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "action": string,"actor_role": Database["public"]['Enums']["app_role"],"actor_user_id": string,"class_id": string,"delta_minutes": number,"effective_closes_at"?: string | null,"effective_opens_at"?: string | null,"id"?: string,"new_version": number,"occurred_at"?: string,"previous_version": number,"reason"?: string | null,"request_id": string,"school_date": string
+                  }
+                  Update: {
+                    "action"?: string,"actor_role"?: Database["public"]['Enums']["app_role"],"actor_user_id"?: string,"class_id"?: string,"delta_minutes"?: number,"effective_closes_at"?: string | null,"effective_opens_at"?: string | null,"id"?: string,"new_version"?: number,"occurred_at"?: string,"previous_version"?: number,"reason"?: string | null,"request_id"?: string,"school_date"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "class_session_timing_events_actor_user_id_fkey"
+      columns: ["actor_user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "class_session_timing_events_class_id_fkey"
+      columns: ["class_id"]
+isOneToOne: false
+      referencedRelation: "school_classes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "class_session_timing_events_request_id_fkey"
+      columns: ["request_id"]
+isOneToOne: true
+      referencedRelation: "class_session_timing_requests"
+      referencedColumns: ["request_id"]
+    }
+                  ]
+                },"class_session_timing_overrides": {
+                  Row: {
+                    "active": boolean,"class_id": string,"delta_minutes_total": number,"effective_closes_at": string | null,"effective_opens_at": string | null,"school_date": string,"updated_at": string,"updated_by": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "active"?: boolean,"class_id": string,"delta_minutes_total"?: number,"effective_closes_at"?: string | null,"effective_opens_at"?: string | null,"school_date": string,"updated_at"?: string,"updated_by": string,"version"?: number
+                  }
+                  Update: {
+                    "active"?: boolean,"class_id"?: string,"delta_minutes_total"?: number,"effective_closes_at"?: string | null,"effective_opens_at"?: string | null,"school_date"?: string,"updated_at"?: string,"updated_by"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "class_session_timing_overrides_class_id_fkey"
+      columns: ["class_id"]
+isOneToOne: false
+      referencedRelation: "school_classes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "class_session_timing_overrides_updated_by_fkey"
+      columns: ["updated_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"class_session_timing_requests": {
+                  Row: {
+                    "actor_user_id": string,"class_id": string,"created_at": string,"delta_minutes": number,"expected_version": number,"normalized_reason": string | null,"request_id": string,"response": NonNullable<Json>,"school_date": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actor_user_id": string,"class_id": string,"created_at"?: string,"delta_minutes": number,"expected_version": number,"normalized_reason"?: string | null,"request_id": string,"response": NonNullable<Json>,"school_date": string
+                  }
+                  Update: {
+                    "actor_user_id"?: string,"class_id"?: string,"created_at"?: string,"delta_minutes"?: number,"expected_version"?: number,"normalized_reason"?: string | null,"request_id"?: string,"response"?: NonNullable<Json>,"school_date"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "class_session_timing_requests_actor_user_id_fkey"
+      columns: ["actor_user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "class_session_timing_requests_class_id_fkey"
+      columns: ["class_id"]
+isOneToOne: false
+      referencedRelation: "school_classes"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"curriculum_domains": {
                   Row: {
                     "code": string,"created_at": string,"cycle_scope": string,"evidence_status": string,"label_ar": string,"label_en": string,"label_fr": string,"observed_source_label": string | null,"observed_source_lang": string | null,"sort_order": number,"source_document": string | null,"source_url": string | null,"updated_at": string
@@ -1910,6 +1994,9 @@ isOneToOne: false
             "acknowledge_pickup_outbox_delivery":
 { Args: { "p_error"?: string,"p_outbox_id": string,"p_provider_message_id"?: string,"p_succeeded": boolean }; Returns: Json
                            },
+"adjust_class_session_timing":
+{ Args: { "p_class_id": string,"p_delta_minutes": number,"p_expected_version": number,"p_reason"?: string,"p_request_id": string,"p_school_date"?: string }; Returns: Json
+                           },
 "assign_existing_student_to_class":
 { Args: { "p_class_id": string,"p_expected_membership_id"?: string,"p_student_id": string }; Returns: Json
                            },
@@ -2115,6 +2202,9 @@ isOneToOne: false
 "get_attendance_register":
 { Args: { "p_class_id": string,"p_school_date": string,"p_teacher_user_id"?: string }; Returns: Json
                            },
+"get_class_session_timing":
+{ Args: { "p_class_id": string,"p_school_date"?: string }; Returns: Json
+                           },
 "get_enrollment_review_access":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
@@ -2308,11 +2398,23 @@ isOneToOne: false
 "pickup_actor_can_confirm_release":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"pickup_actor_can_manage_class_timing":
+{ Args: { "p_class_id": string }; Returns: boolean
+                           },
 "pickup_actor_can_view_student":
 { Args: { "p_student_id": string }; Returns: boolean
                            },
 "pickup_actor_is_app_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"pickup_class_timing_base":
+{ Args: { "p_class_id": string,"p_school_date": string }; Returns: Json
+                           },
+"pickup_class_timing_now":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"pickup_feed_attendance_register":
+{ Args: { "p_register_id": string }; Returns: undefined
                            },
 "pickup_parent_can_announce_arrival":
 { Args: { "p_collector_id": string,"p_school_date": string,"p_student_id": string }; Returns: boolean

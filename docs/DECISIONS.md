@@ -427,3 +427,24 @@ The attached Parent account uses existing submitted_by_user_id, while parent_chi
 retains Family write authority. Repeats return the same student/receipt without repeated
 audit/notification; conflicting identity/verification intent fails closed. See the dossier
 plan for exact scope and progress.md for actual CI/hosted evidence and remaining UI work.
+
+## ADR-028 — Same-day Pickup windows preserve canonical custody policy
+
+**Status:** Accepted for the explicitly authorized P1-DB source packet (2026-11-28).
+
+Pickup owns versioned class/date window overlays, immutable events and fingerprinted
+retry receipts. Server time in Africa/Tunis is refreshed after lock waits; crossing
+midnight rejects instead of changing the locked date. Request and class/date advisory
+locks serialize first writes and retries; authorization is checked again after waiting.
+Reset retains a versioned tombstone. Clamping occurs on timestamps before conversion
+to time. Dismissal policy revisions and G5 post-window physical release are unchanged.
+
+Attendance preserves its existing nine-argument RPC. A private Pickup-owned operation
+provisions eligible pupils after homeroom submission/correction, reusing canonical
+schedule and eligibility. No duplicated state machine, client authorization, direct
+client writes, Telegram-specific path or new physical-release permission is introduced.
+
+A private server-clock dependency permits deterministic rollback/disposable-database
+tests without any public clock override. Real two-session tests verify lock waits,
+post-wait revocation, conflicting first writes, identical retries and attendance/release
+ordering. Hosted activation and frontend controls are separate release scopes.

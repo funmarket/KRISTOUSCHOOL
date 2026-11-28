@@ -279,3 +279,43 @@ Logs and exact commands are retained under ignored `.evidence/`.
 GitHub CI is a required subsequent exact-commit gate before opening this PR; this entry
 does not claim that remote result. No live account/browser acceptance or hosted database
 write was performed. No next consolidation packet was started.
+
+## P1-DB — same-day class Pickup windows and automatic attendance feed (2026-11-28)
+
+Source candidate on `feat/p1-session-timing-and-pickup-feed`, based on main
+`6154ec6e2db8a01d38a96428a4be0d88fb375c55`; PR #51. Pickup owns the new
+class/date overrides, immutable events, fingerprinted receipts, timing authorization,
+shared canonical policy selector and private attendance-feed operation. Attendance's
+existing nine-argument save contract is unchanged apart from invoking that operation
+after submitted entries and before its receipt. G5 release behavior, policy revisions,
+existing custody rows, frontend, Auth, Telegram and workers are preserved.
+
+The missing-RPC contract tests first failed as expected in CI run 46162450505
+(733 existing assertions passed, two new assertions failed). Migration replay then
+passed in run 46162953255, which exposed a missing membership ID in the synthetic
+completed-departure fixture. After correcting the fixture, run 46163303061 at
+`e752d2ac19050e5b6289a6f6466be14e1f52f89e` passed isolated database reset,
+all 19 SQL files / 809 pgTAP assertions (76 P1 assertions), catalog parity and five
+real two-session PostgreSQL scenarios: first-write serialization, identical retries,
+post-wait revocation, attendance-before-release and release-before-correction.
+The runner proves actual waits with pg_blocking_pids, ordinary authenticated RPC
+calls, committed-state assertions, no duplicates and zero deadlocks. Its privileged
+fixture/clock setup is restricted to disposable local Supabase, with clock restoration.
+
+That run failed the final type-parity gate before generated types were adopted.
+The committed types were subsequently adopted from its actual Supabase 3.1.0
+`gen types typescript --local --schema public` output (with the existing CI whitespace
+normalization), SHA-256
+`d0be6f7b008e1d5675581284da1f7daebe428953ae9d7517aa9b48f06b1f4c11`.
+Final local `npm run lint`, `npm test` (302 passed, zero failed), `npm run build`
+and standalone ARCH-08 (four passed) exit 0 after type adoption. The exact final
+commit must pass the unchanged strict CI type-parity gate before review handoff;
+the PR checks provide that subsequent evidence.
+
+Local Supabase startup could not unpack the pinned PostgreSQL image with the host's
+32 GB disk/vfs driver (no space left on device); attempts were stopped, exit 130.
+No local reset/test pass is claimed. The successful reset, pgTAP and genuine race
+proof above ran in GitHub Actions' isolated Supabase. Evidence logs remain ignored
+under .evidence/. Requirements, structure, canonical model and ADR-028 document the
+authorized policy and ownership. No hosted schema/data mutation, deployment, UI
+controls, real-account acceptance or next packet was started.
