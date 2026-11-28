@@ -252,3 +252,30 @@ browser account acceptance, genuine multi-session race or production load test i
 claimed. New form copy supports AR/FR/EN with English fallback in ES/DE/PT. Release the
 reviewed migration and gateway before dependent UI. PR2 remains unmerged; no next
 dossier packet started.
+
+## OFFICE-DESK-SAVE-01 — preserve displayed inquiry values (2026-11-28)
+
+Implementation candidate based on merged main
+`d756ee030e214a944bca7f177552b3de31d08b17`, branch
+`feat/enroll-office-desk-save-01`. This supersedes neither the separate authentication
+consolidation proposal nor any other Admin/Parent fix packet.
+
+The shared AdministrativePersonnelHomePage save handler now receives the current
+loaded inquiry and uses the same nullish draft/record fallbacks as its status and
+response controls. Untouched Save preserves NEW/IN_PROGRESS and the saved response;
+an explicit blank response remains an intentional clear. The existing Public Inquiry
+adapter, RPC authorization, server normalization and refresh behavior are unchanged.
+No Telegram wrappers, authentication, migrations or hosted data changes were added.
+
+Seven mounted-component regressions exercise the real save handler and Public Inquiry
+adapter up to a simulated RPC network boundary: untouched NEW/IN_PROGRESS, status-only,
+response-only, both-field edits, explicit clearing, and a refreshed loaded response.
+Before the handler change, six failed with the incorrect status/empty response payload;
+afterward all seven pass. An initial test-bundle resolution error was corrected before
+observing these behavioral failures. Local `npm run lint`, `npm test` (301 passed,
+0 failed), `npm run build`, and standalone ARCH-08 (4 passed, 0 failed) all exit 0.
+Logs and exact commands are retained under ignored `.evidence/`.
+
+GitHub CI is a required subsequent exact-commit gate before opening this PR; this entry
+does not claim that remote result. No live account/browser acceptance or hosted database
+write was performed. No next consolidation packet was started.
