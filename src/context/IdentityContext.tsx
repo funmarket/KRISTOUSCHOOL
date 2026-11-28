@@ -1,77 +1,16 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { AccountRole, Language, User } from '../types';
-import {
-  classifySignInError,
-  classifySignUpError,
-  resolveSignInErrorMessage,
-  resolveSignUpErrorMessage,
-  type SignInErrorCode,
-  type SignUpErrorCode,
-} from '../i18n/authMessages';
+import { classifySignInError, classifySignUpError, resolveSignInErrorMessage, resolveSignUpErrorMessage } from '../i18n/authMessages';
 import { supabase } from '../lib/supabase';
-import {
-  authenticateTelegramInitData,
-  createTelegramLinkChallenge,
-  loadCanonicalUser,
-  signInAccount,
-  signOutAccount,
-  signUpAccount,
-  type SignupRole,
-} from '../lib/auth';
+import { authenticateTelegramInitData, createTelegramLinkChallenge, loadCanonicalUser, signInAccount, signOutAccount, signUpAccount } from '../lib/auth';
 import { getTelegramWebAppInitData, initializeTelegramWebApp } from '../lib/telegram';
 import type { AccountIdentityContext } from '../lib/appStateGuards';
 import { PreferencesContext } from './PreferencesContext';
+import { IDENTITY_SYNC_DELAYED, isConfirmedIdentityRevocation, mergeVerifiedSchoolScope } from './identityRefreshState';
+import type { IdentityContextType, SignInOutcome, SignupInput, SignupOutcome } from './identityContextTypes';
+import { useWindowRecoveryRefresh } from './useWindowRecoveryRefresh';
 
-export interface SignupInput {
-  username?: string;
-  password: string;
-  email?: string;
-  phone?: string;
-  fullName: string;
-  requestedRole: SignupRole;
-  staffId?: string;
-  admissionId?: string;
-}
-
-export interface SignInOutcome {
-  success: boolean;
-  error?: string;
-  errorCode?: SignInErrorCode;
-}
-
-export interface SignupOutcome {
-  success: boolean;
-  confirmationRequired?: boolean;
-  secondaryPhoneVerificationRequired?: boolean;
-  error?: string;
-  errorCode?: SignUpErrorCode;
-}
-
-export interface IdentityContextType {
-  currentUser: User | null;
-  currentRole: AccountRole | null;
-  isAuthenticated: boolean;
-  isAuthLoading: boolean;
-  authError: string | null;
-  identityContext: AccountIdentityContext;
-  getCurrentIdentity: () => AccountIdentityContext;
-  patchCurrentUserAssignments: (
-    userId: string,
-    patch: { linkedChildrenIds?: string[]; assignedClassIds?: string[] },
-  ) => void;
-  login: (identifier: string, pass: string) => Promise<SignInOutcome>;
-  signIn: (identifier: string, pass: string) => Promise<SignInOutcome>;
-  signup: (input: SignupInput) => Promise<SignupOutcome>;
-  register: (input: SignupInput) => Promise<SignupOutcome>;
-  signUp: (input: SignupInput) => Promise<SignupOutcome>;
-  logout: () => void;
-  signOut: () => void;
-  refreshCurrentUser: () => Promise<User | null>;
-  refreshSession: () => Promise<User | null>;
-  connectTelegram: () => Promise<{ linkUrl?: string; error?: string }>;
-  telegramLinkNotice: 'success' | 'error' | null;
-  dismissTelegramLinkNotice: () => void;
-}
+export type { IdentityContextType, SignInOutcome, SignupInput, SignupOutcome } from './identityContextTypes';
 
 export const IdentityContext = createContext<IdentityContextType | undefined>(undefined);
 
@@ -89,8 +28,10 @@ export const IdentityProvider: React.FC<{
   const [telegramLinkNotice, setTelegramLinkNotice] = useState<'success' | 'error' | null>(null);
 
   const mountedRef = useRef<boolean>(true);
+  const currentUserRef = useRef<User | null>(null);
   const telegramIdentityUser = useRef<User | null>(null);
   const telegramAuthInFlightRef = useRef<boolean>(false);
+  const profileRequestRef = useRef<number>(0);
   const authGenerationRef = useRef<number>(1);
   const currentIdentityRef = useRef<AccountIdentityContext>({
     userId: null,
@@ -109,10 +50,13 @@ export const IdentityProvider: React.FC<{
   }, []);
 
   const syncAccountIdentity = useCallback((nextUser: User | null) => {
+    const resolvedUser = nextUser
+      ? mergeVerifiedSchoolScope(currentUserRef.current, nextUser)
+      : null;
     const prevId = currentIdentityRef.current.userId;
     const prevStatus = currentIdentityRef.current.accountStatus;
-    const nextId = nextUser?.id ?? null;
-    const nextStatus = nextUser?.accountStatus ?? null;
+    const nextId = resolvedUser?.id ?? null;
+    const nextStatus = resolvedUser?.accountStatus ?? null;
     if (prevId !== nextId || prevStatus !== nextStatus) {
       authGenerationRef.current += 1;
       const nextIdentity: AccountIdentityContext = {
@@ -123,8 +67,18 @@ export const IdentityProvider: React.FC<{
       currentIdentityRef.current = nextIdentity;
       setIdentityContext(nextIdentity);
     }
-    setCurrentUser(nextUser);
-    setCurrentRoleState(nextUser ? nextUser.role : null);
+    currentUserRef.current = resolvedUser;
+    setCurrentUser(resolvedUser);
+    setCurrentRoleState(resolvedUser ? resolvedUser.role : null);
+  }, []);
+
+  const startProfileRequest = useCallback(() => {
+    profileRequestRef.current += 1;
+    return profileRequestRef.current;
+  }, []);
+
+  const invalidateProfileRequests = useCallback(() => {
+    profileRequestRef.current += 1;
   }, []);
 
   const getCurrentIdentity = useCallback((): AccountIdentityContext => {
@@ -135,32 +89,37 @@ export const IdentityProvider: React.FC<{
     (userId: string, patch: { linkedChildrenIds?: string[]; assignedClassIds?: string[] }) => {
       setCurrentUser((prev) => {
         if (!prev || prev.id !== userId) return prev;
-        return {
+        const next = {
           ...prev,
           ...(patch.linkedChildrenIds !== undefined ? { linkedChildrenIds: patch.linkedChildrenIds } : {}),
           ...(patch.assignedClassIds !== undefined ? { assignedClassIds: patch.assignedClassIds } : {}),
         };
+        currentUserRef.current = next;
+        return next;
       });
     },
     [],
   );
 
   const rejectIdentityConflict = useCallback((isLinkAttempt = false) => {
+    invalidateProfileRequests();
     telegramIdentityUser.current = null;
     void signOutAccount();
     setAuthError('telegram_identity_conflict');
     syncAccountIdentity(null);
     if (isLinkAttempt) setTelegramLinkNotice('error');
-  }, [syncAccountIdentity]);
+  }, [invalidateProfileRequests, syncAccountIdentity]);
 
   const hydrateCanonicalUser = useCallback(async (
     sessionUser: { id: string; email?: string | null },
+    requestId: number,
     shouldCommit: () => boolean,
     opts?: { clearTelegramOnFail?: boolean; setTelegramIfLinked?: boolean },
   ): Promise<User | null> => {
+    const canCommit = () => shouldCommit() && requestId === profileRequestRef.current;
     try {
       const user = await loadCanonicalUser(sessionUser as any);
-      if (shouldCommit()) {
+      if (canCommit()) {
         if (opts?.setTelegramIfLinked && user.telegramLinked) {
           telegramIdentityUser.current = user;
         }
@@ -169,12 +128,15 @@ export const IdentityProvider: React.FC<{
       }
       return user;
     } catch (error) {
-      if (error instanceof Error && error.message === 'account_not_approved') {
+      if (!canCommit()) return currentUserRef.current;
+      if (isConfirmedIdentityRevocation(error)) {
         if (opts?.clearTelegramOnFail) telegramIdentityUser.current = null;
         void signOutAccount();
+        syncAccountIdentity(null);
+        return null;
       }
-      if (shouldCommit()) syncAccountIdentity(null);
-      return null;
+      setAuthError(IDENTITY_SYNC_DELAYED);
+      return currentUserRef.current?.id === sessionUser.id ? currentUserRef.current : null;
     }
   }, [syncAccountIdentity]);
 
@@ -237,11 +199,16 @@ export const IdentityProvider: React.FC<{
     }
     let active = true;
     const canCommit = () => active && mountedRef.current && !telegramAuthInFlightRef.current;
+    const initialRequestId = startProfileRequest();
 
     void supabase.auth
       .getSession()
-      .then(async ({ data }) => {
+      .then(async ({ data, error }) => {
         if (!active || !mountedRef.current || telegramAuthInFlightRef.current) return;
+        if (error) {
+          if (initialRequestId === profileRequestRef.current) setAuthError(IDENTITY_SYNC_DELAYED);
+          return;
+        }
         if (telegramIdentityUser.current && !data.session?.user) {
           syncAccountIdentity(telegramIdentityUser.current);
           return;
@@ -251,7 +218,7 @@ export const IdentityProvider: React.FC<{
           rejectIdentityConflict();
           return;
         }
-        await hydrateCanonicalUser(data.session.user, canCommit);
+        await hydrateCanonicalUser(data.session.user, initialRequestId, canCommit);
       })
       .finally(() => {
         if (canCommit()) setIsAuthLoading(false);
@@ -261,7 +228,8 @@ export const IdentityProvider: React.FC<{
       if (!active || !mountedRef.current) return;
       if (telegramAuthInFlightRef.current && event !== 'SIGNED_OUT') return;
       if (!session?.user) {
-        if (event === 'SIGNED_OUT' || !telegramIdentityUser.current) {
+        if (event === 'SIGNED_OUT') {
+          invalidateProfileRequests();
           telegramIdentityUser.current = null;
           syncAccountIdentity(null);
         }
@@ -271,14 +239,18 @@ export const IdentityProvider: React.FC<{
         rejectIdentityConflict();
         return;
       }
-      await hydrateCanonicalUser(session.user, canCommit, { clearTelegramOnFail: true, setTelegramIfLinked: true });
+      const requestId = startProfileRequest();
+      await hydrateCanonicalUser(session.user, requestId, canCommit, {
+        clearTelegramOnFail: true,
+        setTelegramIfLinked: true,
+      });
     });
 
     return () => {
       active = false;
       listener.subscription.unsubscribe();
     };
-  }, [hydrateCanonicalUser, rejectIdentityConflict, syncAccountIdentity]);
+  }, [hydrateCanonicalUser, invalidateProfileRequests, rejectIdentityConflict, startProfileRequest, syncAccountIdentity]);
 
   const refreshCurrentUser = useCallback(async (): Promise<User | null> => {
     if (!supabase) {
@@ -288,40 +260,57 @@ export const IdentityProvider: React.FC<{
       }
       return null;
     }
-    const { data } = await supabase.auth.getSession().catch(() => ({ data: { session: null } })); const telegramInitData = getTelegramWebAppInitData();
+    const requestId = startProfileRequest();
+    const sessionResult = await supabase.auth.getSession().catch(() => null);
+    if (!sessionResult || sessionResult.error) {
+      if (requestId === profileRequestRef.current) setAuthError(IDENTITY_SYNC_DELAYED);
+      return currentUserRef.current;
+    }
+    const { data } = sessionResult;
+    const telegramInitData = getTelegramWebAppInitData();
     if (!data.session?.user && telegramInitData) {
       try {
         const { user } = await authenticateTelegramInitData(telegramInitData, supabase);
+        if (requestId !== profileRequestRef.current) return currentUserRef.current;
         if (telegramIdentityUser.current && telegramIdentityUser.current.id !== user.id) { rejectIdentityConflict(); return null; }
         telegramIdentityUser.current = user; setAuthError(null); syncAccountIdentity(user); return user;
       } catch (error) {
+        if (requestId !== profileRequestRef.current) return currentUserRef.current;
         telegramIdentityUser.current = null; syncAccountIdentity(null);
         const errorCode = error instanceof Error && error.message.trim() ? error.message.trim() : 'telegram_auth_failed'; setAuthError(errorCode === 'telegram_not_linked' ? null : errorCode); return null;
       }
     }
     if (!data.session?.user) {
+      invalidateProfileRequests();
       telegramIdentityUser.current = null;
       syncAccountIdentity(null);
       return null;
     }
     if (telegramIdentityUser.current && data.session.user.id !== telegramIdentityUser.current.id) { rejectIdentityConflict(); return null; }
-    return hydrateCanonicalUser(data.session.user, () => mountedRef.current, { clearTelegramOnFail: true, setTelegramIfLinked: true });
-  }, [hydrateCanonicalUser, rejectIdentityConflict, syncAccountIdentity]);
+    return hydrateCanonicalUser(data.session.user, requestId, () => mountedRef.current, {
+      clearTelegramOnFail: true,
+      setTelegramIfLinked: true,
+    });
+  }, [hydrateCanonicalUser, invalidateProfileRequests, rejectIdentityConflict, startProfileRequest, syncAccountIdentity]);
 
   const login = useCallback(
     async (identifier: string, pass: string): Promise<SignInOutcome> => {
       setAuthError(null);
+      const requestId = startProfileRequest();
       try {
         const { user } = await signInAccount(identifier, pass);
         const canonicalUser = await loadCanonicalUser(user);
-        syncAccountIdentity(canonicalUser);
+        if (requestId === profileRequestRef.current) syncAccountIdentity(canonicalUser);
         return { success: true };
       } catch (error) {
-        await signOutAccount();
-        syncAccountIdentity(null);
+        const isCurrentRequest = requestId === profileRequestRef.current;
+        if (isCurrentRequest) {
+          await signOutAccount();
+          syncAccountIdentity(null);
+        }
         const errorCode = classifySignInError(error);
         const message = resolveSignInErrorMessage(language, errorCode);
-        setAuthError(message);
+        if (isCurrentRequest) setAuthError(message);
         return {
           success: false,
           errorCode,
@@ -329,7 +318,7 @@ export const IdentityProvider: React.FC<{
         };
       }
     },
-    [language, syncAccountIdentity],
+    [language, startProfileRequest, syncAccountIdentity],
   );
 
   const register = useCallback(
@@ -357,11 +346,14 @@ export const IdentityProvider: React.FC<{
   );
 
   const logout = useCallback(() => {
+    invalidateProfileRequests();
     telegramIdentityUser.current = null;
     setAuthError(null);
     void signOutAccount();
     syncAccountIdentity(null);
-  }, [syncAccountIdentity]);
+  }, [invalidateProfileRequests, syncAccountIdentity]);
+
+  useWindowRecoveryRefresh(() => { void refreshCurrentUser(); });
 
   const connectTelegram = useCallback(async () => {
     if (!currentUser) return { error: 'Authentication required' };

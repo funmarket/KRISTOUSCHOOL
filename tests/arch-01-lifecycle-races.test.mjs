@@ -168,11 +168,13 @@ async function bundleComposedAppProvider() {
           }));
           builder.onLoad({ filter: /^mock-school-ops$/, namespace: 'arch01race' }, () => ({
             contents: `
-              export const fetchMySchoolContext = async () => ({
-                ok: true,
-                status: 'READY',
-                data: { children: [], classes: [], operationalCounts: {}, linkedChildrenIds: [], assignedClassIds: [] },
-              });
+              export const fetchMySchoolContext = (...args) => globalThis.__ARCH01_RACE_SCHOOL_CONTEXT__
+                ? globalThis.__ARCH01_RACE_SCHOOL_CONTEXT__.fetchMySchoolContext(...args)
+                : Promise.resolve({
+                    ok: true,
+                    status: 'READY',
+                    data: { children: [], classes: [], operationalCounts: {}, linkedChildrenIds: [], assignedClassIds: [] },
+                  });
               export const fetchSchoolClassesWithRosters = async () => ({ ok: true, status: 'READY', data: [] });
               export const listEnrollmentApplications = async () => ({ ok: true, status: 'READY', data: [] });
               export const listPublicInquiries = async () => ({ ok: false, status: 'UNAUTHORIZED', errorCode: 'unauthorized' });
@@ -549,4 +551,122 @@ test('ARCH-01 Issue 3: Direct APPROVED A -> APPROVED B switch clears Account A n
     root.unmount();
   });
   dom.document.body.removeChild(container);
+});
+
+test('R1: composed school hydration survives same-user refresh and clears at confirmed account boundaries', async () => {
+  installStorageMock();
+  let authListener = null;
+  let profileMode = 'ready';
+  let activeUserId = 'parent-a';
+
+  globalThis.__ARCH01_RACE_SUPABASE__ = {
+    auth: {
+      getSession: async () => ({ data: { session: { user: { id: 'parent-a' } } }, error: null }),
+      onAuthStateChange: (cb) => {
+        authListener = cb;
+        return { data: { subscription: { unsubscribe: () => {} } } };
+      },
+    },
+  };
+  globalThis.__ARCH01_RACE_AUTH__ = {
+    loadCanonicalUser: async (u) => {
+      if (profileMode === 'transient') throw new Error('network_timeout');
+      return makeUser(u.id);
+    },
+    signInAccount: async () => ({ user: { id: activeUserId } }),
+    signOutAccount: async () => {},
+    signUpAccount: async () => ({ session: null }),
+  };
+  globalThis.__ARCH01_RACE_PREFS__ = {
+    loadMyPreferences: async () => ({ ok: true, status: 'READY', data: null }),
+    saveMyPreferences: async () => ({ ok: true, status: 'READY', data: null }),
+  };
+  globalThis.__ARCH01_RACE_NOTIFS__ = {
+    listMyNotifications: async () => ({ ok: true, status: 'READY', data: [] }),
+    markNotificationReadOnServer: async () => ({ ok: true, status: 'READY', data: true }),
+    markAllNotificationsReadOnServer: async () => ({ ok: true, status: 'READY', data: 0 }),
+  };
+  globalThis.__ARCH01_RACE_SCHOOL_CONTEXT__ = {
+    fetchMySchoolContext: async () => {
+      const suffix = activeUserId === 'parent-a' ? 'a' : 'b';
+      return {
+        ok: true,
+        status: 'READY',
+        data: {
+          children: [{
+            id: `child-${suffix}`, fullName: `Child ${suffix.toUpperCase()}`,
+            classId: `class-${suffix}`, className: `Class ${suffix.toUpperCase()}`,
+            level: 'CP', birthDate: '2019-01-01', photoUrl: '', pickupAuthorizedNames: [],
+          }],
+          classes: [{
+            id: `class-${suffix}`, name: `Class ${suffix.toUpperCase()}`, level: 'CP',
+            teacherId: `teacher-${suffix}`, teacherName: `Teacher ${suffix.toUpperCase()}`,
+            academicYear: '2026-2027', studentCount: 1,
+          }],
+          operationalCounts: {},
+          linkedChildrenIds: [`child-${suffix}`],
+          assignedClassIds: [`class-${suffix}`],
+        },
+      };
+    },
+  };
+
+  let app = null;
+  function Probe() {
+    app = useApp();
+    return null;
+  }
+  const container = dom.document.createElement('div');
+  dom.document.body.appendChild(container);
+  const root = createRoot(container);
+  await act(async () => {
+    root.render(React.createElement(AppProvider, null, React.createElement(Probe)));
+    await flushAsync(60);
+  });
+
+  assert.deepEqual(app.childrenList.map((child) => child.id), ['child-a']);
+  assert.deepEqual(app.classesList.map((cls) => cls.id), ['class-a']);
+  assert.deepEqual(app.currentUser?.linkedChildrenIds, ['child-a']);
+
+  await act(async () => {
+    await authListener('TOKEN_REFRESHED', { user: { id: 'parent-a' } });
+    await flushAsync();
+  });
+  assert.deepEqual(app.childrenList.map((child) => child.id), ['child-a']);
+  assert.deepEqual(app.classesList.map((cls) => cls.id), ['class-a']);
+
+  profileMode = 'transient';
+  await act(async () => {
+    await authListener('TOKEN_REFRESHED', { user: { id: 'parent-a' } });
+    await flushAsync();
+  });
+  assert.equal(app.currentUser?.id, 'parent-a');
+  assert.equal(app.authError, 'sync_delayed');
+  assert.deepEqual(app.childrenList.map((child) => child.id), ['child-a']);
+  assert.deepEqual(app.classesList.map((cls) => cls.id), ['class-a']);
+
+  await act(async () => {
+    await authListener('SIGNED_OUT', null);
+    await flushAsync();
+  });
+  assert.equal(app.currentUser, null);
+  assert.deepEqual(app.childrenList, []);
+  assert.deepEqual(app.classesList, []);
+  assert.equal(app.selectedChildId, '');
+  assert.equal(app.selectedClassId, '');
+
+  profileMode = 'ready';
+  activeUserId = 'parent-b';
+  await act(async () => {
+    await authListener('SIGNED_IN', { user: { id: 'parent-b' } });
+    await flushAsync(60);
+  });
+  assert.equal(app.currentUser?.id, 'parent-b');
+  assert.deepEqual(app.childrenList.map((child) => child.id), ['child-b']);
+  assert.deepEqual(app.classesList.map((cls) => cls.id), ['class-b']);
+  assert.equal(app.childrenList.some((child) => child.id === 'child-a'), false);
+
+  await act(async () => root.unmount());
+  dom.document.body.removeChild(container);
+  delete globalThis.__ARCH01_RACE_SCHOOL_CONTEXT__;
 });

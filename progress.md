@@ -319,3 +319,31 @@ proof above ran in GitHub Actions' isolated Supabase. Evidence logs remain ignor
 under .evidence/. Requirements, structure, canonical model and ADR-028 document the
 authorized policy and ownership. No hosted schema/data mutation, deployment, UI
 controls, real-account acceptance or next packet was started.
+
+## R1 — identity and school hydration stability (2026-11-28)
+
+Implementation candidate on `fix/r1-identity-hydration-stability`, based on the
+owner-pinned `main` commit `7e0ad01902a0cddeffbea6920dc39fd4f388b36c`. Profile
+loads now use monotonic request identities, so older `getSession`, auth-event and
+manual-refresh completions cannot replace a newer canonical user. Same-account
+profile refreshes preserve the school-scope IDs previously verified by
+`get_my_school_context`; account changes do not inherit those IDs.
+
+Transient profile/session reads retain the last verified approved identity and
+surface `sync_delayed`. Confirmed `SIGNED_OUT`, changed account identity and
+`account_not_approved` still cross the account boundary and clear private state.
+Window focus/visibility recovery revalidates both identity and school context
+without blanking the currently rendered children or classes during the request.
+
+Regression tests cover repeated `SIGNED_IN`, `TOKEN_REFRESHED`, focus recovery,
+transient failure, out-of-order completion, composed children/classes continuity,
+confirmed sign-out and direct account switching. Before the implementation, the
+three focused identity regressions failed on scope loss, destructive transient
+failure and stale-response overwrite. After the implementation, the initial local
+gate passed: standalone ARCH-08 (4/4), TypeScript lint, `npm test` (315 passed,
+0 failed) and the Vite production build all exited 0. Existing esbuild `import.meta`
+test warnings and Vite native-loader/chunk-size warnings remain non-fatal.
+
+GitHub CI and live authenticated Browser/Telegram acceptance remain subsequent
+gates. No migration, hosted Supabase mutation, Edge Function change, deployment,
+Pickup R2 work or PR merge is claimed.
