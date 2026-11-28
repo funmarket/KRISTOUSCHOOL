@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { respondPublicInquiry } from '../../lib/schoolOperations';
+import type { PublicInquiryItem } from '../../lib/domains/publicInquiry';
 import { HomePageHeader } from './shared/HomePageHeader';
 import { HomeShortcutCard } from './shared/HomeShortcutCard';
 import { HomeCardGrid } from './shared/HomeCardGrid';
@@ -49,11 +50,12 @@ export const AdministrativePersonnelHomePage: React.FC<
     }
   };
 
-  const handleInquiryResponse = async (inquiryId: string, currentStatus: 'NEW' | 'IN_PROGRESS' | 'RESOLVED') => {
+  const handleInquiryResponse = async (inquiry: PublicInquiryItem) => {
+    const inquiryId = inquiry.id;
     setDeskFeedback('');
     setSubmittingId(inquiryId);
-    const nextStatus = statusByInquiry[inquiryId] ?? (currentStatus === 'NEW' ? 'IN_PROGRESS' : 'RESOLVED');
-    const staffResponse = replyByInquiry[inquiryId] ?? '';
+    const nextStatus = statusByInquiry[inquiryId] ?? inquiry.status;
+    const staffResponse = replyByInquiry[inquiryId] ?? inquiry.staffResponse ?? '';
     const res = await respondPublicInquiry(inquiryId, nextStatus, staffResponse);
     setSubmittingId(null);
     if (!res.ok) {
@@ -205,7 +207,7 @@ export const AdministrativePersonnelHomePage: React.FC<
                     <button
                       type="button"
                       disabled={submittingId === inq.id}
-                      onClick={() => void handleInquiryResponse(inq.id, inq.status)}
+                      onClick={() => void handleInquiryResponse(inq)}
                       className="rounded-xl bg-[#0D8AE8] px-3 py-1.5 text-xs font-extrabold text-white disabled:opacity-50"
                     >
                       {pickText({ ar: 'حفظ', fr: 'Enregistrer', en: 'Save', es: 'Guardar', de: 'Speichern', pt: 'Guardar' }, language)}
