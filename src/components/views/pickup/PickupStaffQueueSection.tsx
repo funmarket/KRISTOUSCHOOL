@@ -172,7 +172,7 @@ export const PickupStaffQueueSection: React.FC<PickupStaffQueueSectionProps> = (
         isLoadingPickupOutbox={isLoadingPickupOutbox} isRetryingPickupOutbox={isRetryingPickupOutbox}
         onProvisionCycles={onProvisionCycles} onRevokeReleaseAuthority={onRevokeReleaseAuthority}
         onReinstateReleaseAuthority={onReinstateReleaseAuthority} onRefreshOutboxSummary={onRefreshOutboxSummary}
-        onRetryFailedOutbox={onRetryFailedOutbox}
+        onRetryFailedOutbox={onRetryFailedOutbox} onPolicySaved={() => onRefresh(selectedClassId || null)}
       />
 
       {pickupAvailability !== 'READY' ? (
