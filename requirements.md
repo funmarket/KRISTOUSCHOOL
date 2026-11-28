@@ -1497,3 +1497,21 @@ References are not another queue or execution permission. Proposed Attendance, A
 All eight additions are covered. Student private DMs/multi-school tenancy/tuition-payments/transport-bus operations/lunch ordering-payment/automatic QR-face-geofence pickup/broad medical cases/autonomous AI remain excluded.
 
 Next proposed document: `structure.md` (DOC-D2), **only upon explicit instruction**. No automatic other-document update, PR #15 merge or backend resumption.
+
+### P1-DB — same-day class Pickup window adjustment (2026-11-28)
+
+Approved school actors may extend today's class Pickup arrival window by 15 or 60
+minutes, or Reset to the base dismissal schedule. Dates, fresh post-wait time and
+window evaluation remain server-authoritative in Africa/Tunis. Assigned active
+Teachers, APP_ADMIN, Office, and Managers with CLASSES_MANAGE/CLASSES_ROSTER_VIEW
+(or an existing legacy FULL_ACCESS grant) may use this operation. It grants no
+physical release authority. Reset retains monotonic version history; retries must
+match the original actor and payload, including normalized reason. Applied extensions
+stop at 23:59 without wrapping to the next day. Device timezone is display-only.
+
+Submitting/correcting today's homeroom attendance automatically provisions normal
+Pickup cycles only for canonically eligible PRESENT/LATE pupils. Closures, ambiguous
+membership/register context, completed early departure and existing open/same-day
+cycles cannot create duplicate custody cycles. Attendance corrections preserve existing
+custody/audit history; live eligibility still gates release. Authorized post-window
+physical release retains the established G5 policy. UI timing controls are a later slice.

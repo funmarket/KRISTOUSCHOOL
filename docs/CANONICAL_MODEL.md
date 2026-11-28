@@ -950,3 +950,19 @@ All eight accepted additions have owners and invariants here: calendar/cancellat
 Only DOC-D3 is completed by this edit. PR #15 remains a separate corrective candidate with overlapping documentation; future authorized publication/rebase/merge must preserve these newer contracts and the accepted local requirements/structure edits. Do not restore historical phone-login/Attendance exclusions or deploy protected Telegram handlers for parity.
 
 Next proposed document: **docs/DECISIONS.md (DOC-D4)**, only upon explicit instruction. No automatic update to another document, master/progress, application, database, PR or deployment.
+
+## P1-DB — class Pickup window overlay and submitted-attendance orchestration
+
+Pickup owns one same-day overlay per (class_id, Tunis school_date), with nullable
+window fields only for inactive Reset tombstones. Version starts at zero when absent,
+and increases on every adjustment/Reset; policy identity/revision and custody-cycle
+identity are unchanged. Append-only events and globally serialized request IDs record
+actor, version, applied window and normalized reason. Direct client table access is
+revoked; only authorized timing RPCs expose bounded class timing data.
+
+The existing Attendance write owner invokes a private Pickup operation after submitted
+entries are durable within the same transaction, before storing its retry receipt.
+Pickup checks effective membership, academic year, class, register, attendance mark,
+closure/schedule availability and completed early departures. Untargeted conflict
+handling covers both custody uniqueness constraints. No attendance correction deletes
+or rewrites an existing cycle; current attendance remains part of release eligibility.

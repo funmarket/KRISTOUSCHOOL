@@ -1504,3 +1504,19 @@ No silent malformed-success states.
 No fake cleanup that moves the same coupled logic into a different large file.
 
 Every future structural change must make ownership clearer than it was before.
+
+### P1-DB ownership — class Pickup windows and attendance feed
+
+Pickup owns class_session_timing_overrides, immutable timing events, request receipts,
+window authorization, and canonical class/default policy resolution. Private
+pickup_class_timing_base is shared by pupil schedule resolution and class timing RPCs;
+no second dismissal-policy selector or client clock is introduced. The private server
+clock dependency always uses clock_timestamp in production and has no client EXECUTE.
+
+Attendance retains its nine-argument save_attendance_register contract and all existing
+register authorization/version/correction behavior. After submitted entries are stored,
+it calls the private Pickup-owned pickup_feed_attendance_register. That helper reuses
+pickup_resolve_schedule/get_pickup_student_eligibility and inserts only missing cycles
+and matching events. It never updates/locks existing cycles explicitly. RPC-only reads
+and polling/refetch remain the frontend boundary; this packet adds no UI, Telegram
+proxy, worker change, Realtime publication or hosted deployment.
