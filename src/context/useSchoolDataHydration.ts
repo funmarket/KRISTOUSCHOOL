@@ -200,20 +200,27 @@ export function useSchoolDataHydration({
         if (!isStillValid()) return false;
 
         let resolvedClassIds = user.assignedClassIds ?? [];
+        let parentSelectedChildClassId: string | null = null;
         if (ctxRes.ok && ctxRes.data) {
           setChildrenList(ctxRes.data.children);
           setClassesList(ctxRes.data.classes);
           setOperationalCounts(ctxRes.data.operationalCounts);
           setOperationalCountsLoaded(true);
-          setSelectedChildId((prev) =>
-            ctxRes.data!.children.length === 0 ? '' : ctxRes.data!.children.some((c) => c.id === prev) ? prev : ctxRes.data!.children[0].id,
-          );
+          const nextChild =
+            ctxRes.data.children.length === 0
+              ? null
+              : ctxRes.data.children.find((c) => c.id === selectedChildId) ?? ctxRes.data.children[0];
+          setSelectedChildId(nextChild ? nextChild.id : '');
+          if (user.role === 'PARENT') {
+            parentSelectedChildClassId = (nextChild?.classId ?? '').trim();
+          }
           resolvedClassIds = ctxRes.data.assignedClassIds;
           patchCurrentUserAssignments(user.id, {
             linkedChildrenIds: ctxRes.data.linkedChildrenIds,
             assignedClassIds: ctxRes.data.assignedClassIds,
           });
         } else {
+          setOperationalCounts({});
           setOperationalCountsLoaded(false);
           if (ctxRes.status === 'UNAUTHORIZED') {
             setChildrenList([]);
@@ -264,7 +271,10 @@ export function useSchoolDataHydration({
           }
         }
 
-        const targetClassId = reconcileSelectedClassId(activeClassFilter ?? selectedClassId, resolvedClassIds);
+        const targetClassId =
+          user.role === 'PARENT' && parentSelectedChildClassId !== null
+            ? parentSelectedChildClassId
+            : reconcileSelectedClassId(activeClassFilter ?? selectedClassId, resolvedClassIds);
         if (targetClassId !== selectedClassId) setSelectedClassId(targetClassId);
 
         const commOk = await hydrateClassCommunityForUser(user, targetClassId, isStillValid);

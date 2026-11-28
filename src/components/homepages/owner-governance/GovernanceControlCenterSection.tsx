@@ -12,6 +12,8 @@ export interface GovernanceControlCenterSectionProps {
     pendingAdmissions?: number | null;
     openInquiries?: number | null;
   };
+  operationalCountsLoaded?: boolean;
+  schoolContextError?: string | null;
   language: Language;
   onSelectSection: (section: OwnerGovernanceSection) => void;
 }
@@ -19,9 +21,17 @@ export interface GovernanceControlCenterSectionProps {
 export const GovernanceControlCenterSection: React.FC<GovernanceControlCenterSectionProps> = ({
   scope,
   operationalCounts,
+  operationalCountsLoaded,
+  schoolContextError,
   language,
   onSelectSection,
 }) => {
+  const formatOperationalMetric = (value?: number | null) => {
+    if (schoolContextError) return '—';
+    if (!operationalCountsLoaded || value === undefined || value === null) return '…';
+    return value;
+  };
+
   return (
     <div className="mt-5 space-y-5" data-testid="gov-section-control-center">
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
@@ -62,25 +72,25 @@ export const GovernanceControlCenterSection: React.FC<GovernanceControlCenterSec
           <div className="text-[11px] font-bold text-slate-500">
             {pickText({ ar: 'الأقسام النشطة', fr: 'Classes actives', en: 'Active Classes', es: 'Clases activas', de: 'Aktive Klassen', pt: 'Turmas ativas' }, language)}
           </div>
-          <div className="mt-1 text-lg font-black">{operationalCounts.activeClasses ?? 0}</div>
+          <div className="mt-1 text-lg font-black">{formatOperationalMetric(operationalCounts.activeClasses)}</div>
         </div>
         <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 p-3">
           <div className="text-[11px] font-bold text-slate-500">
             {pickText({ ar: 'التلاميذ المسجلون', fr: 'Élèves actifs', en: 'Active Students', es: 'Estudiantes activos', de: 'Aktive Schüler', pt: 'Alunos ativos' }, language)}
           </div>
-          <div className="mt-1 text-lg font-black">{operationalCounts.activeStudents ?? 0}</div>
+          <div className="mt-1 text-lg font-black">{formatOperationalMetric(operationalCounts.activeStudents)}</div>
         </div>
         <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 p-3">
           <div className="text-[11px] font-bold text-slate-500">
             {pickText({ ar: 'طلبات التسجيل المعلقة', fr: 'Admissions en attente', en: 'Pending Admissions', es: 'Admisiones pendientes', de: 'Offene Aufnahmen', pt: 'Admissões pendentes' }, language)}
           </div>
-          <div className="mt-1 text-lg font-black">{operationalCounts.pendingAdmissions ?? 0}</div>
+          <div className="mt-1 text-lg font-black">{formatOperationalMetric(operationalCounts.pendingAdmissions)}</div>
         </div>
         <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 p-3">
           <div className="text-[11px] font-bold text-slate-500">
             {pickText({ ar: 'استفسارات مفتوحة', fr: 'Demandes ouvertes', en: 'Open Inquiries', es: 'Consultas abiertas', de: 'Offene Anfragen', pt: 'Pedidos em aberto' }, language)}
           </div>
-          <div className="mt-1 text-lg font-black">{operationalCounts.openInquiries ?? 0}</div>
+          <div className="mt-1 text-lg font-black">{formatOperationalMetric(operationalCounts.openInquiries)}</div>
         </div>
       </div>
 

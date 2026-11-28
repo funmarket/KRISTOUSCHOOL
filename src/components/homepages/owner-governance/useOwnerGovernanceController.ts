@@ -41,7 +41,7 @@ export function useOwnerGovernanceController({
   onScopeVerified,
   ordinaryReviewOnly = false,
 }: UseOwnerGovernanceControllerParams) {
-  const { language, theme, operationalCounts } = useApp();
+  const { language, theme, operationalCounts, operationalCountsLoaded, schoolContextError } = useApp();
 
   const [loadingScope, setLoadingScope] = useState<boolean>(true);
   const [scope, setScope] = useState<GovernanceActorScope | null>(null);
@@ -341,7 +341,7 @@ export function useOwnerGovernanceController({
     : ORDINARY_ROLES;
 
   return {
-    language, theme, operationalCounts,
+    language, theme, operationalCounts, operationalCountsLoaded, schoolContextError,
     loadingScope, scope, scopeError, sectionTabs, assignableRoles,
     pendingItems, pendingTotal, pendingSearch, setPendingSearch,
     pendingRoleFilter, setPendingRoleFilter, pendingPage, setPendingPage, loadingPending,

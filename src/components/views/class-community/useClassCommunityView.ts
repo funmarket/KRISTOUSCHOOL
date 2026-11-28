@@ -117,8 +117,11 @@ export function useClassCommunityView({ initialSubTab = 'announcements' }: { ini
 
   const activeClass = useMemo(() => {
     if (accessibleClasses.length === 0) return null;
+    if (currentUser?.role === 'PARENT' && !selectedClassId) {
+      return null;
+    }
     return accessibleClasses.find((cls) => cls.id === selectedClassId) ?? accessibleClasses[0];
-  }, [accessibleClasses, selectedClassId]);
+  }, [accessibleClasses, currentUser?.role, selectedClassId]);
 
   const calendarPerms = useMemo(
     () =>

@@ -43,6 +43,8 @@ export const OwnerGovernanceWorkspace: React.FC<OwnerGovernanceWorkspaceProps> =
     language,
     theme,
     operationalCounts,
+    operationalCountsLoaded,
+    schoolContextError,
     loadingScope,
     scope,
     scopeError,
@@ -300,6 +302,8 @@ export const OwnerGovernanceWorkspace: React.FC<OwnerGovernanceWorkspaceProps> =
             <GovernanceControlCenterSection
               scope={scope}
               operationalCounts={operationalCounts}
+              operationalCountsLoaded={operationalCountsLoaded}
+              schoolContextError={schoolContextError}
               language={language}
               onSelectSection={onSelectSection}
             />

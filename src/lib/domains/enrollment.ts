@@ -251,8 +251,10 @@ export async function reviewEnrollmentApplication(
 
 export type EnrollmentQueue = 'pending' | 'completion' | 'history';
 export function getEnrollmentQueue(app: {status: string; studentId?: string | null}): EnrollmentQueue {
-  if (app.status==='ACCEPTED' && !app.studentId) return 'completion';
-  return ['DRAFT','SUBMITTED','UNDER_REVIEW','WAITLIST','NEED_DOCUMENTS','WAITLISTED','NEEDS_INFO'].includes(app.status) ? 'pending' : 'history';
+  if (app.status === 'ACCEPTED' && !app.studentId) return 'completion';
+  return ['SUBMITTED', 'UNDER_REVIEW', 'WAITLIST', 'NEED_DOCUMENTS', 'WAITLISTED', 'NEEDS_INFO'].includes(app.status)
+    ? 'pending'
+    : 'history';
 }
 export function getEnrollmentReviewDecisions(status: string): ReviewEnrollmentInput['decision'][] {
   switch(status) {

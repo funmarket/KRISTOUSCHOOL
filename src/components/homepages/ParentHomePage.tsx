@@ -6,6 +6,12 @@ import { HomeCardGrid } from './shared/HomeCardGrid';
 import { EmptyFeatureState } from './shared/EmptyFeatureState';
 import { HOMEPAGE_BADGE_LABELS, HOMEPAGE_COMMON_TEXT, pickText } from '../../i18n/homepages';
 import { countUnreadThreads } from '../../lib/schoolContent';
+import {
+  formatChildClassLabel,
+  ParentChildrenOverviewPanel,
+} from './shared/ParentChildrenOverviewPanel';
+
+export { formatChildClassLabel };
 
 export interface ParentHomePageProps {
   setActiveTab: (tab: string) => void;
@@ -32,6 +38,8 @@ export const ParentHomePage: React.FC<ParentHomePageProps> = ({
     childrenList,
     selectedChildId,
     setSelectedChildId,
+    selectedClassId,
+    setSelectedClassId,
     messages,
     messagesStatus,
   } = useApp();
@@ -41,16 +49,34 @@ export const ParentHomePage: React.FC<ParentHomePageProps> = ({
   // Never fall back to MOCK_CHILDREN or unlinked child records.
   const linkedChildren = resolveParentLinkedChildren(currentUser, childrenList);
 
-  useEffect(() => {
-    if (linkedChildren.length > 0 && !linkedChildren.some((c) => c.id === selectedChildId)) {
-      setSelectedChildId(linkedChildren[0].id);
-    }
-  }, [linkedChildren, selectedChildId, setSelectedChildId]);
-
-  const [showChildrenSummary, setShowChildrenSummary] = useState(false);
+  const [showChildrenOverview, setShowChildrenOverview] = useState(false);
 
   const activeChild =
     linkedChildren.find((c) => c.id === selectedChildId) || linkedChildren[0] || null;
+
+  const selectChildAndSyncClass = React.useCallback(
+    (child: { id: string; classId?: string | null }) => {
+      setSelectedChildId(child.id);
+      const nextClassId = (child.classId ?? '').trim();
+      if (selectedClassId !== nextClassId) {
+        setSelectedClassId(nextClassId);
+      }
+    },
+    [selectedClassId, setSelectedChildId, setSelectedClassId],
+  );
+
+  useEffect(() => {
+    if (linkedChildren.length === 0) return;
+    const matched = linkedChildren.find((c) => c.id === selectedChildId);
+    if (!matched) {
+      selectChildAndSyncClass(linkedChildren[0]);
+      return;
+    }
+    const expectedClassId = (matched.classId ?? '').trim();
+    if (selectedClassId !== expectedClassId) {
+      setSelectedClassId(expectedClassId);
+    }
+  }, [linkedChildren, selectedChildId, selectedClassId, selectChildAndSyncClass, setSelectedClassId]);
 
   const openCommunitySubTab = (subTab: string) => {
     if (onNavigateToSubTab) {
@@ -91,14 +117,15 @@ export const ParentHomePage: React.FC<ParentHomePageProps> = ({
           <div className="kh-selector-bar" aria-label="Select child">
             {linkedChildren.map((child) => {
               const isSelected = activeChild?.id === child.id;
+              const classLabel = formatChildClassLabel(child.className, language);
               return (
                 <button
                   key={child.id}
                   type="button"
-                  onClick={() => setSelectedChildId(child.id)}
+                  onClick={() => selectChildAndSyncClass(child)}
                   className={`kh-selector-pill ${isSelected ? 'kh-selector-pill-active' : ''}`}
                 >
-                  👦 {child.fullName} ({child.className})
+                  👦 {child.fullName} • {classLabel}
                 </button>
               );
             })}
@@ -147,40 +174,23 @@ export const ParentHomePage: React.FC<ParentHomePageProps> = ({
         />
       )}
 
-      {/* Selected child summary drawer when clicking "My Children" */}
-      {showChildrenSummary && activeChild && (
-        <div className="kh-info-panel mb-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <span className="kh-info-chip">{activeChild.level}</span>
-              <h2 className="kh-info-panel-title mt-1.5">
-                {activeChild.fullName} — {activeChild.className}
-              </h2>
-              {activeChild.pickupAuthorizedNames.length > 0 && (
-                <p className="kh-info-panel-body mt-1">
-                  {pickText(
-                    {
-                      ar: `المخولون بالاستلام: ${activeChild.pickupAuthorizedNames.join('، ')}`,
-                      fr: `Personnes autorisées à la sortie : ${activeChild.pickupAuthorizedNames.join(', ')}`,
-                      en: `Authorized pickup persons: ${activeChild.pickupAuthorizedNames.join(', ')}`,
-                      es: `Personas autorizadas para recoger: ${activeChild.pickupAuthorizedNames.join(', ')}`,
-                      de: `Abholberechtigte Personen: ${activeChild.pickupAuthorizedNames.join(', ')}`,
-                      pt: `Pessoas autorizadas para recolha: ${activeChild.pickupAuthorizedNames.join(', ')}`,
-                    },
-                    language,
-                  )}
-                </p>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowChildrenSummary(false)}
-              className="rounded-xl border border-slate-300 dark:border-zinc-700 px-3 py-1.5 text-xs font-bold"
-            >
-              {pickText({ ar: 'إخفاء', fr: 'Masquer', en: 'Hide', es: 'Ocultar', de: 'Ausblenden', pt: 'Ocultar' }, language)}
-            </button>
-          </div>
-        </div>
+      {/* Dedicated "My Children" overview panel showing all linked children */}
+      {showChildrenOverview && (
+        <ParentChildrenOverviewPanel
+          linkedChildren={linkedChildren}
+          activeChildId={activeChild?.id ?? null}
+          language={language}
+          onClose={() => setShowChildrenOverview(false)}
+          onSelectChild={selectChildAndSyncClass}
+          onOpenClass={(child) => {
+            selectChildAndSyncClass(child);
+            openCommunitySubTab('announcements');
+          }}
+          onOpenPickup={(child) => {
+            selectChildAndSyncClass(child);
+            setActiveTab('pickup');
+          }}
+        />
       )}
 
       {/* 12 Primary Cards matching Screenshot 3 (PARENT HOME) and Section 6.2 */}
@@ -189,9 +199,10 @@ export const ParentHomePage: React.FC<ParentHomePageProps> = ({
           id="parent-my-children"
           title={pickText({ ar: 'أطفالي', fr: 'Mes enfants', en: 'My Children', es: 'Mis hijos', de: 'Meine Kinder', pt: 'Os meus filhos' }, language)}
           actionLabel={openActionLabel}
+          statusBadge={linkedChildren.length > 0 ? String(linkedChildren.length) : undefined}
           icon="👦"
           tone="orange"
-          onClick={() => setShowChildrenSummary((prev) => !prev)}
+          onClick={() => setShowChildrenOverview((prev) => !prev)}
         />
 
         <HomeShortcutCard
