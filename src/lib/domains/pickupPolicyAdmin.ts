@@ -1,4 +1,4 @@
-import { requireSupabaseClient } from '../supabase.ts';
+import { supabase } from '../supabase.ts';
 import { UUID_RE, ISO_DATE_RE } from './pickupTransportErrors.ts';
 
 export interface PickupDismissalPolicy {
@@ -15,7 +15,11 @@ export interface PickupPolicyReceipt {
   policyId: string; revision: number; timezone: 'Africa/Tunis';
   effectiveFrom: string; effectiveUntil: string | null;
 }
-type Client = ReturnType<typeof requireSupabaseClient>;
+type Client = NonNullable<typeof supabase>;
+function requireSupabaseClient(): Client {
+  if (!supabase) throw new Error('pickup_backend_unavailable');
+  return supabase;
+}
 type Row = Record<string, unknown>;
 const isObject = (v: unknown): v is Row => Boolean(v && typeof v === 'object' && !Array.isArray(v));
 const isId = (v: unknown): v is string => typeof v === 'string' && UUID_RE.test(v);
