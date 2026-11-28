@@ -28,6 +28,7 @@ import {
 import { canReviewOrdinaryAccountsUi } from '../components/homepages/homepageAccess';
 import { usePublicDataHydration } from './usePublicDataHydration';
 import { useClassCommunityHydration } from './useClassCommunityHydration';
+import { useWindowRecoveryRefresh } from './useWindowRecoveryRefresh';
 
 interface UseSchoolDataHydrationParams {
   currentUser: User | null;
@@ -342,6 +343,11 @@ export function useSchoolDataHydration({
     }
     return publicOk;
   }, [currentUser, hydrateAuthenticatedData, hydratePublicData, selectedClassId]);
+
+  useWindowRecoveryRefresh(
+    () => { void refreshSchoolData(); },
+    Boolean(currentUser && currentUser.accountStatus === 'APPROVED'),
+  );
 
   useEffect(() => {
     if (currentUser && currentUser.accountStatus === 'APPROVED') void hydrateAuthenticatedData(currentUser, selectedClassId || undefined);

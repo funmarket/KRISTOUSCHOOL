@@ -321,3 +321,215 @@ test('ARCH-02 Gate 3: IdentityContext login, register, logout, and refreshCurren
   });
   dom.document.body.removeChild(container);
 });
+
+test('R1: TOKEN_REFRESHED and repeated SIGNED_IN preserve verified school scope for the same user', async () => {
+  let authChangeListener = null;
+  let profileRevision = 0;
+
+  globalThis.__ARCH02_TG_INIT_DATA__ = null;
+  globalThis.__ARCH02_SUPABASE__ = {
+    auth: {
+      getSession: async () => ({ data: { session: { user: { id: 'parent-1' } } }, error: null }),
+      onAuthStateChange: (cb) => {
+        authChangeListener = cb;
+        return { data: { subscription: { unsubscribe: () => {} } } };
+      },
+    },
+  };
+  globalThis.__ARCH02_AUTH__ = {
+    loadCanonicalUser: async (user) => ({
+      id: user.id,
+      username: 'parent.one',
+      fullName: `Parent revision ${++profileRevision}`,
+      role: 'PARENT',
+      accountStatus: 'APPROVED',
+      capabilities: ['PARENT'],
+    }),
+    signInAccount: async () => ({ user: { id: 'parent-1' } }),
+    signOutAccount: async () => {},
+    signUpAccount: async () => ({ session: null }),
+    createTelegramLinkChallenge: async () => ({ linkUrl: '' }),
+    authenticateTelegramInitData: async () => ({ user: null, linked: false }),
+  };
+
+  let identity = null;
+  function Probe() {
+    identity = useIdentity();
+    return null;
+  }
+  const container = dom.document.createElement('div');
+  dom.document.body.appendChild(container);
+  const root = createRoot(container);
+
+  await act(async () => {
+    root.render(React.createElement(IdentityProvider, null, React.createElement(Probe)));
+    await flushMicrotasks();
+  });
+  await act(async () => {
+    identity.patchCurrentUserAssignments('parent-1', {
+      linkedChildrenIds: ['child-a', 'child-b'],
+      assignedClassIds: ['class-a'],
+    });
+  });
+
+  await act(async () => {
+    await authChangeListener('TOKEN_REFRESHED', { user: { id: 'parent-1' } });
+  });
+  assert.deepEqual(identity.currentUser?.linkedChildrenIds, ['child-a', 'child-b']);
+  assert.deepEqual(identity.currentUser?.assignedClassIds, ['class-a']);
+
+  await act(async () => {
+    await authChangeListener('SIGNED_IN', { user: { id: 'parent-1' } });
+  });
+  assert.deepEqual(identity.currentUser?.linkedChildrenIds, ['child-a', 'child-b']);
+  assert.deepEqual(identity.currentUser?.assignedClassIds, ['class-a']);
+  assert.equal(identity.currentUser?.fullName, 'Parent revision 3');
+
+  await act(async () => {
+    window.dispatchEvent(new Event('focus'));
+    await flushMicrotasks();
+  });
+  assert.equal(identity.currentUser?.fullName, 'Parent revision 4');
+  assert.deepEqual(identity.currentUser?.linkedChildrenIds, ['child-a', 'child-b']);
+
+  await act(async () => root.unmount());
+  dom.document.body.removeChild(container);
+});
+
+test('R1: transient profile failure preserves the last verified identity and reports sync_delayed', async () => {
+  let authChangeListener = null;
+  let transientFailure = false;
+
+  globalThis.__ARCH02_TG_INIT_DATA__ = null;
+  globalThis.__ARCH02_SUPABASE__ = {
+    auth: {
+      getSession: async () => ({ data: { session: { user: { id: 'teacher-1' } } }, error: null }),
+      onAuthStateChange: (cb) => {
+        authChangeListener = cb;
+        return { data: { subscription: { unsubscribe: () => {} } } };
+      },
+    },
+  };
+  globalThis.__ARCH02_AUTH__ = {
+    loadCanonicalUser: async (user) => {
+      if (transientFailure) throw Object.assign(new Error('network_timeout'), { code: 'ETIMEDOUT' });
+      return {
+        id: user.id,
+        username: 'teacher.one',
+        fullName: 'Teacher One',
+        role: 'TEACHER',
+        accountStatus: 'APPROVED',
+        capabilities: ['TEACHER'],
+      };
+    },
+    signInAccount: async () => ({ user: { id: 'teacher-1' } }),
+    signOutAccount: async () => {},
+    signUpAccount: async () => ({ session: null }),
+    createTelegramLinkChallenge: async () => ({ linkUrl: '' }),
+    authenticateTelegramInitData: async () => ({ user: null, linked: false }),
+  };
+
+  let identity = null;
+  function Probe() {
+    identity = useIdentity();
+    return null;
+  }
+  const container = dom.document.createElement('div');
+  dom.document.body.appendChild(container);
+  const root = createRoot(container);
+
+  await act(async () => {
+    root.render(React.createElement(IdentityProvider, null, React.createElement(Probe)));
+    await flushMicrotasks();
+  });
+  await act(async () => {
+    identity.patchCurrentUserAssignments('teacher-1', { assignedClassIds: ['class-1'] });
+  });
+
+  transientFailure = true;
+  await act(async () => {
+    await authChangeListener('TOKEN_REFRESHED', { user: { id: 'teacher-1' } });
+  });
+
+  assert.equal(identity.currentUser?.id, 'teacher-1');
+  assert.deepEqual(identity.currentUser?.assignedClassIds, ['class-1']);
+  assert.equal(identity.isAuthenticated, true);
+  assert.equal(identity.authError, 'sync_delayed');
+
+  await act(async () => root.unmount());
+  dom.document.body.removeChild(container);
+});
+
+test('R1: a late profile response cannot overwrite a newer authenticated identity', async () => {
+  let authChangeListener = null;
+  const deferred = new Map();
+  const makeDeferred = () => {
+    let resolve;
+    const promise = new Promise((res) => { resolve = res; });
+    return { promise, resolve };
+  };
+
+  globalThis.__ARCH02_TG_INIT_DATA__ = null;
+  globalThis.__ARCH02_SUPABASE__ = {
+    auth: {
+      getSession: async () => ({ data: { session: null }, error: null }),
+      onAuthStateChange: (cb) => {
+        authChangeListener = cb;
+        return { data: { subscription: { unsubscribe: () => {} } } };
+      },
+    },
+  };
+  globalThis.__ARCH02_AUTH__ = {
+    loadCanonicalUser: async (user) => {
+      const pending = makeDeferred();
+      deferred.set(user.id, pending);
+      return pending.promise;
+    },
+    signInAccount: async () => ({ user: { id: 'unused' } }),
+    signOutAccount: async () => {},
+    signUpAccount: async () => ({ session: null }),
+    createTelegramLinkChallenge: async () => ({ linkUrl: '' }),
+    authenticateTelegramInitData: async () => ({ user: null, linked: false }),
+  };
+
+  let identity = null;
+  function Probe() {
+    identity = useIdentity();
+    return null;
+  }
+  const container = dom.document.createElement('div');
+  dom.document.body.appendChild(container);
+  const root = createRoot(container);
+  await act(async () => {
+    root.render(React.createElement(IdentityProvider, null, React.createElement(Probe)));
+    await flushMicrotasks();
+  });
+
+  let olderRequest;
+  let newerRequest;
+  await act(async () => {
+    olderRequest = authChangeListener('SIGNED_IN', { user: { id: 'user-old' } });
+    newerRequest = authChangeListener('SIGNED_IN', { user: { id: 'user-new' } });
+    await flushMicrotasks();
+  });
+  await act(async () => {
+    deferred.get('user-new').resolve({
+      id: 'user-new', username: 'new', fullName: 'New User', role: 'PARENT',
+      accountStatus: 'APPROVED', capabilities: ['PARENT'],
+    });
+    await newerRequest;
+  });
+  assert.equal(identity.currentUser?.id, 'user-new');
+
+  await act(async () => {
+    deferred.get('user-old').resolve({
+      id: 'user-old', username: 'old', fullName: 'Old User', role: 'PARENT',
+      accountStatus: 'APPROVED', capabilities: ['PARENT'],
+    });
+    await olderRequest;
+  });
+  assert.equal(identity.currentUser?.id, 'user-new');
+
+  await act(async () => root.unmount());
+  dom.document.body.removeChild(container);
+});
