@@ -68,11 +68,11 @@ insert into public.attendance_entries(register_id,student_id,membership_id,mark,
  ('10000000-0000-4000-9500-000000000200','10000000-0000-4000-9500-000000000033','10000000-0000-4000-9500-000000000043','EXCUSED','10000000-0000-4000-9500-000000000003'),
  ('10000000-0000-4000-9500-000000000200','10000000-0000-4000-9500-000000000035','10000000-0000-4000-9500-000000000045','PRESENT','10000000-0000-4000-9500-000000000003');
 
-select set_config('request.jwt.claim.sub','10000000-0000-4000-9500-000000000003',true);
-select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-9500-000000000003","role":"authenticated"}',true);
+select set_config('request.jwt.claim.sub','10000000-0000-4000-9500-000000000001',true);
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-9500-000000000001","role":"authenticated"}',true);
 set local role authenticated;
-select extensions.is((public.reconcile_pickup_class_day('10000000-0000-4000-9500-000000000020',(clock_timestamp() at time zone 'Africa/Tunis')::date)->>'createdCount')::int,2,'schedule before attendance provisions only PRESENT and LATE');
-select extensions.is((public.reconcile_pickup_class_day('10000000-0000-4000-9500-000000000020',(clock_timestamp() at time zone 'Africa/Tunis')::date)->>'createdCount')::int,0,'duplicate reconciliation creates no duplicate active cycles');
+select extensions.is((public.provision_pickup_cycles((clock_timestamp() at time zone 'Africa/Tunis')::date)->>'provisionedCount')::int,2,'schedule before attendance provisions only PRESENT and LATE');
+select extensions.is((public.provision_pickup_cycles((clock_timestamp() at time zone 'Africa/Tunis')::date)->>'provisionedCount')::int,0,'duplicate provisioning delegates to idempotent reconciliation');
 reset role;
 select extensions.is((select count(*)::int from public.pickup_cycles where class_id='10000000-0000-4000-9500-000000000020' and school_date=(clock_timestamp() at time zone 'Africa/Tunis')::date and state='WAITING'),2,'ABSENT, EXCUSED, unmarked and COMPLETED departure remain outside the active queue');
 

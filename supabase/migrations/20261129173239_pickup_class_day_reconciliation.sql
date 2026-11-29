@@ -30,7 +30,7 @@ alter table public.pickup_events drop constraint pickup_events_action_check;
 alter table public.pickup_events add constraint pickup_events_action_check check (action in (
   'CYCLE_PROVISIONED','CYCLE_CANCELLED','ARRIVAL_ANNOUNCED','CHILD_RELEASED',
   'EARLY_DEPARTURE_REQUESTED','EARLY_DEPARTURE_REVIEWED','EARLY_DEPARTURE_COMPLETED',
-  'EARLY_DEPARTURE_CANCELLED','OUTAGE_RECONCILED'
+  'EARLY_DEPARTURE_CANCELLED','OUTAGE_RECONCILED','OUTBOX_DELIVERY_FAILED','OUTBOX_RETRY_QUEUED'
 ));
 alter table public.pickup_events drop constraint pickup_events_prior_state_check;
 alter table public.pickup_events add constraint pickup_events_prior_state_check
@@ -120,7 +120,8 @@ begin
   end loop;
 
   for v_elig in
-    select e.student_id,e.membership_id,e.academic_year_id from public.attendance_entries e
+    select e.student_id,e.membership_id,m.academic_year_id from public.attendance_entries e
+      join public.student_class_memberships m on m.id=e.membership_id and m.student_id=e.student_id and m.class_id=p_class_id
       join public.attendance_registers r on r.id=e.register_id and r.status='SUBMITTED' and r.school_date=p_school_date and r.class_id=p_class_id
       join public.students s on s.id=e.student_id and s.status='ACTIVE'
      where e.mark in ('PRESENT','LATE') order by e.student_id

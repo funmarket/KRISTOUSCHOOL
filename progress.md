@@ -420,3 +420,11 @@ reset/pgTAP/type-generation/concurrency proof remains pending GitHub CI. This
 candidate does not modify hosted Supabase, deploy functions, change Telegram
 authentication/link/gateway sources, or claim production activation. PR creation
 is gated on successful CI against the pushed source.
+
+The first GitHub PR run then provided the required disposable-DB evidence and
+found three migration/test defects: the submitted-entry scan read the academic
+year from a non-existent attendance-entry column, the replacement event-action
+constraint omitted G7 outbox actions, and the R2 test invoked the private
+reconciler directly instead of testing through authorized provisioning. These
+are corrected in the follow-up source commit; the full workflow must pass again
+before this PR is ready for review.
