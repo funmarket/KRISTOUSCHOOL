@@ -43,9 +43,9 @@ $$;
 -- Create one schoolwide default and a current-day policy for each test class.
 select pg_temp.set_r4_actor('10000000-0000-4000-9400-000000000001');
 set local role authenticated;
-select extensions.is(public.create_pickup_dismissal_policy(null,0,'08:00','15:00','2030-01-01','2030-06-30','R4 schoolwide default')->>'timezone',
+select extensions.is(public.create_pickup_dismissal_policy(null::uuid,0::smallint,'08:00','15:00','2030-01-01','2030-06-30','R4 schoolwide default')->>'timezone',
   'Africa/Tunis','APP_ADMIN retains schoolwide policy authority');
-select extensions.ok(pg_temp.save_r4_ref('default',(public.create_pickup_dismissal_policy(null,1,'08:00','15:00',(clock_timestamp() at time zone 'Africa/Tunis')::date,null,'R4 current weekday school default')->>'policyId')::uuid) is not null,
+select extensions.ok(pg_temp.save_r4_ref('default',(public.create_pickup_dismissal_policy(null::uuid,1::smallint,'08:00','15:00',(clock_timestamp() at time zone 'Africa/Tunis')::date,null,'R4 current weekday school default')->>'policyId')::uuid) is not null,
   'APP_ADMIN can create a current-day schoolwide policy for read-model visibility');
 reset role;
 
@@ -58,9 +58,9 @@ select extensions.ok(pg_temp.save_r4_ref('own_class',(public.create_pickup_dismi
 select extensions.is((select count(*)::integer from jsonb_array_elements(public.list_pickup_dismissal_policies(false)) p
   where p->>'classId'='10000000-0000-4000-9400-000000000020' or p->>'classId' is null),2,
   'homeroom Teacher sees own class policies and read-only schoolwide defaults');
-select extensions.throws_ok($$select public.create_pickup_dismissal_policy(null,2,'08:00','15:00','2030-01-01',null,'Teacher schoolwide attempt')$$,
+select extensions.throws_ok($$select public.create_pickup_dismissal_policy(null::uuid,2::smallint,'08:00','15:00','2030-01-01',null,'Teacher schoolwide attempt')$$,
   'P0001','pickup_app_admin_required','Teacher cannot create a schoolwide default');
-select extensions.throws_ok($$select public.create_pickup_dismissal_policy('10000000-0000-4000-9400-000000000021',2,'08:00','15:00','2030-01-01',null,'Cross class attempt')$$,
+select extensions.throws_ok($$select public.create_pickup_dismissal_policy('10000000-0000-4000-9400-000000000021',2::smallint,'08:00','15:00','2030-01-01',null,'Cross class attempt')$$,
   'P0001','dismissal_policy_authority_required','homeroom Teacher cannot write another class policy');
 select public.replace_pickup_dismissal_policy((select ref_id from pg_temp.r4_refs where ref_key='own_class'),
   '08:00','23:59',(clock_timestamp() at time zone 'Africa/Tunis')::date,null,'R4 homeroom replacement');
@@ -71,13 +71,13 @@ set local role authenticated;
 select public.create_pickup_dismissal_policy('10000000-0000-4000-9400-000000000021',
   extract(dow from (clock_timestamp() at time zone 'Africa/Tunis')::date)::smallint,
   '08:00','23:59',(clock_timestamp() at time zone 'Africa/Tunis')::date,null,'R4 other class policy');
-select extensions.throws_ok($$select public.create_pickup_dismissal_policy(null,0,'09:00','16:00','2030-02-01','2030-03-01','R4 overlap rejection')$$,
+select extensions.throws_ok($$select public.create_pickup_dismissal_policy(null::uuid,0::smallint,'09:00','16:00','2030-02-01','2030-03-01','R4 overlap rejection')$$,
   'P0001','dismissal_policy_overlaps_existing','overlapping active policies are rejected');
 reset role;
 
 select pg_temp.set_r4_actor('10000000-0000-4000-9400-000000000004');
 set local role authenticated;
-select extensions.throws_ok($$select public.create_pickup_dismissal_policy('10000000-0000-4000-9400-000000000020',2,'08:00','15:00','2030-01-01',null,'Non homeroom attempt')$$,
+select extensions.throws_ok($$select public.create_pickup_dismissal_policy('10000000-0000-4000-9400-000000000020',2::smallint,'08:00','15:00','2030-01-01',null,'Non homeroom attempt')$$,
   'P0001','dismissal_policy_authority_required','assigned non-homeroom Teacher cannot create policies');
 select extensions.throws_ok($$select public.list_pickup_dismissal_policies(false)$$,
   'P0001','dismissal_policy_authority_required','assigned non-homeroom Teacher cannot list policies');
@@ -95,23 +95,23 @@ reset role;
 
 select pg_temp.set_r4_actor('10000000-0000-4000-9400-000000000007');
 set local role authenticated;
-select extensions.throws_ok($$select public.create_pickup_dismissal_policy(null,4,'08:00','15:00','2030-01-01',null,'R4 undocumented Manager grant')$$,
+select extensions.throws_ok($$select public.create_pickup_dismissal_policy(null::uuid,4::smallint,'08:00','15:00','2030-01-01',null,'R4 undocumented Manager grant')$$,
   'P0001','pickup_app_admin_required','Manager has no inferred weekly schoolwide write grant');
-select extensions.throws_ok($$select public.create_pickup_dismissal_policy('10000000-0000-4000-9400-000000000020',4,'08:00','15:00','2030-01-01',null,'R4 undocumented Manager class grant')$$,
+select extensions.throws_ok($$select public.create_pickup_dismissal_policy('10000000-0000-4000-9400-000000000020',4::smallint,'08:00','15:00','2030-01-01',null,'R4 undocumented Manager class grant')$$,
   'P0001','dismissal_policy_authority_required','Manager has no inferred weekly class write grant');
 reset role;
 
 select pg_temp.set_r4_actor('10000000-0000-4000-9400-000000000008');
 set local role authenticated;
-select extensions.throws_ok($$select public.create_pickup_dismissal_policy(null,5,'08:00','15:00','2030-01-01',null,'R4 undocumented Office grant')$$,
+select extensions.throws_ok($$select public.create_pickup_dismissal_policy(null::uuid,5::smallint,'08:00','15:00','2030-01-01',null,'R4 undocumented Office grant')$$,
   'P0001','pickup_app_admin_required','Administrative Personnel has no inferred weekly schoolwide write grant');
-select extensions.throws_ok($$select public.create_pickup_dismissal_policy('10000000-0000-4000-9400-000000000020',5,'08:00','15:00','2030-01-01',null,'R4 undocumented Office class grant')$$,
+select extensions.throws_ok($$select public.create_pickup_dismissal_policy('10000000-0000-4000-9400-000000000020',5::smallint,'08:00','15:00','2030-01-01',null,'R4 undocumented Office class grant')$$,
   'P0001','dismissal_policy_authority_required','Administrative Personnel has no inferred weekly class write grant');
 reset role;
 
 select pg_temp.set_r4_actor('10000000-0000-4000-9400-000000000006');
 set local role authenticated;
-select extensions.throws_ok($$select public.create_pickup_dismissal_policy('10000000-0000-4000-9400-000000000020',3,'08:00','15:00','2030-01-01',null,'Unassigned attempt')$$,
+select extensions.throws_ok($$select public.create_pickup_dismissal_policy('10000000-0000-4000-9400-000000000020',3::smallint,'08:00','15:00','2030-01-01',null,'Unassigned attempt')$$,
   'P0001','dismissal_policy_authority_required','unassigned Teacher cannot create policies');
 select extensions.throws_ok($$select public.list_pickup_dismissal_policies(false)$$,
   'P0001','dismissal_policy_authority_required','unassigned Teacher cannot list policies');
