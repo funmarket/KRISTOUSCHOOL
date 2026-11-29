@@ -123,10 +123,13 @@ select extensions.is((select state from public.pickup_cycles where student_id='1
 select set_config('request.jwt.claim.sub','10000000-0000-4000-9500-000000000003',true);
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-9500-000000000003","role":"authenticated"}',true); set local role authenticated;
 select extensions.is((public.adjust_class_session_timing('10000000-0000-4000-9500-000000000023',15,0,'10000000-0000-4000-9500-000000000310',null,'R2 extension')->>'version')::int,1,'same-day extension writes timing override');
-select extensions.is((select state from public.pickup_cycles where student_id='10000000-0000-4000-9500-000000000036' and state in ('WAITING','PARENT_ARRIVED')),'WAITING','same-day extension reconciliation preserves eligible active pupil');
-select extensions.is((public.adjust_class_session_timing('10000000-0000-4000-9500-000000000023',0,1,'10000000-0000-4000-9500-000000000311',null,'R2 reset')->>'version')::int,2,'same-day reset writes timing override');
-select extensions.is((select state from public.pickup_cycles where student_id='10000000-0000-4000-9500-000000000036' and state in ('WAITING','PARENT_ARRIVED')),'WAITING','same-day reset reconciliation preserves eligible active pupil');
 reset role;
+select extensions.is((select state from public.pickup_cycles where student_id='10000000-0000-4000-9500-000000000036' and state in ('WAITING','PARENT_ARRIVED')),'WAITING','same-day extension reconciliation preserves eligible active pupil');
+select set_config('request.jwt.claim.sub','10000000-0000-4000-9500-000000000003',true);
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-9500-000000000003","role":"authenticated"}',true); set local role authenticated;
+select extensions.is((public.adjust_class_session_timing('10000000-0000-4000-9500-000000000023',0,1,'10000000-0000-4000-9500-000000000311',null,'R2 reset')->>'version')::int,2,'same-day reset writes timing override');
+reset role;
+select extensions.is((select state from public.pickup_cycles where student_id='10000000-0000-4000-9500-000000000036' and state in ('WAITING','PARENT_ARRIVED')),'WAITING','same-day reset reconciliation preserves eligible active pupil');
 
 -- The existing approval/rejection/completion path triggers reconciliation. Completed requests must not be re-queued.
 select extensions.is((select count(*)::int from public.pickup_cycles where student_id='10000000-0000-4000-9500-000000000035' and state in ('WAITING','PARENT_ARRIVED')),0,'COMPLETED early departure remains excluded');

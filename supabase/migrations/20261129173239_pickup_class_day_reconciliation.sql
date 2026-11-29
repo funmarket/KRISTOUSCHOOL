@@ -72,6 +72,62 @@ begin
   return new;
 end $$;
 
+-- Ordinary new cycles still begin WAITING. A security-definer early-departure
+-- handoff may create a separate RELEASED row only when its approved request
+-- points to a matching CANCELLED regular cycle and the actor has live release authority.
+create or replace function public.pickup_validate_new_cycle()
+returns trigger language plpgsql security definer set search_path=public,pg_temp as $$
+begin
+  if new.state='WAITING' then
+    if new.version<>1 or new.arrival_at is not null or new.arrival_actor_user_id is not null
+       or new.collector_id is not null or new.release_at is not null or new.release_actor_user_id is not null
+       or new.cancelled_at is not null or new.cancelled_by is not null or new.cancellation_reason is not null then
+      raise exception 'pickup_cycle_must_start_waiting' using errcode='P0001';
+    end if;
+  elsif new.state='RELEASED' then
+    if new.version<>1 or new.arrival_at is not null or new.arrival_actor_user_id is not null
+       or new.release_at is null or new.release_actor_user_id is distinct from auth.uid()
+       or new.collector_id is null or new.cancelled_at is not null or new.cancelled_by is not null
+       or new.cancellation_reason is not null or not public.pickup_actor_can_confirm_release()
+       or not exists (
+         select 1 from public.pickup_cycles c
+         join public.early_departure_requests ed on ed.cycle_id=c.cycle_id
+         where c.state='CANCELLED' and c.student_id=new.student_id and c.school_date=new.school_date
+           and c.class_id=new.class_id and c.academic_year_id=new.academic_year_id
+           and c.membership_id=new.membership_id and c.dismissal_policy_id=new.dismissal_policy_id
+           and c.policy_revision=new.policy_revision and ed.status='APPROVED'
+           and ed.student_id=new.student_id and ed.school_date=new.school_date
+           and ed.membership_id=new.membership_id and ed.collector_id=new.collector_id
+       ) then
+      raise exception 'pickup_cycle_terminal_handoff_requires_approved_early_departure' using errcode='P0001';
+    end if;
+  else
+    raise exception 'pickup_cycle_must_start_waiting' using errcode='P0001';
+  end if;
+
+  if not exists (
+    select 1 from public.student_class_memberships m
+    where m.id=new.membership_id and m.student_id=new.student_id
+      and m.class_id=new.class_id and m.academic_year_id=new.academic_year_id
+      and m.started_at<=new.school_date
+      and (m.ended_at is null or m.ended_at>=new.school_date)
+      and (m.status='ACTIVE' or m.ended_at is not null)
+  ) then
+    raise exception 'pickup_cycle_membership_mismatch' using errcode='P0001';
+  end if;
+  if new.state='WAITING' and not exists (
+    select 1 from public.dismissal_policies d
+    where d.id=new.dismissal_policy_id and d.revision=new.policy_revision
+      and d.active and d.weekday=extract(dow from new.school_date)::smallint
+      and d.effective_from<=new.school_date
+      and (d.effective_until is null or d.effective_until>=new.school_date)
+      and (d.class_id is null or d.class_id=new.class_id)
+  ) then
+    raise exception 'pickup_cycle_policy_mismatch' using errcode='P0001';
+  end if;
+  return new;
+end $$;
+
 create or replace function public.reconcile_pickup_class_day(p_class_id uuid,p_school_date date)
 returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
 declare

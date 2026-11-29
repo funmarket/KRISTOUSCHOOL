@@ -440,3 +440,12 @@ the mutation trigger, and creates a separate RELEASED history row after an
 approved departure's cancelled WAITING row is physically handed off. This
 preserves CANCELLED as a terminal non-handoff state. A third full CI run is
 required to verify these changes.
+
+The third run replayed migrations and generated types, then pgTAP found that
+the existing insert guard permits only initial WAITING rows, which blocked the
+new authenticated early-departure RELEASED history row; a new timing assertion
+also queried private cycle storage under the authenticated role. The migration
+now narrows RELEASED insertion to a matching approved early-departure request,
+matching cancelled source cycle, and live release authority; the timing test
+assertions read from the fixture owner role. GitHub retried once after a separate
+runner port collision; the next full run is still required for acceptance.
