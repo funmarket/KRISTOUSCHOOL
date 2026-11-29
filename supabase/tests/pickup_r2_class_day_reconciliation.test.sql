@@ -164,6 +164,8 @@ insert into public.early_departure_requests(id,student_id,membership_id,cycle_id
 select '10000000-0000-4000-9500-000000000082','10000000-0000-4000-9500-000000000032','10000000-0000-4000-9500-000000000042',
  (select cycle_id from public.pickup_cycles where student_id='10000000-0000-4000-9500-000000000032' and state='WAITING'),
  (clock_timestamp() at time zone 'Africa/Tunis')::date,'10000000-0000-4000-9500-000000000006','10000000-0000-4000-9500-000000000072','R2 staff revoke approved request','PENDING',1;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-9500-000000000001',true);
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-9500-000000000001","role":"authenticated"}',true);
 update public.early_departure_requests set status='APPROVED',reviewed_by='10000000-0000-4000-9500-000000000001',reviewed_at=now(),review_reason='Approved for test',version=2
  where id='10000000-0000-4000-9500-000000000082';
 select set_config('request.jwt.claim.sub','10000000-0000-4000-9500-000000000001',true);

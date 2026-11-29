@@ -72,6 +72,57 @@ begin
   return new;
 end $$;
 
+-- Early-departure requests normally keep their original cycle identity. The sole
+-- exception is the authorized completion path that records a physical handoff
+-- in a new RELEASED cycle after reconciliation cancelled the regular WAITING
+-- cycle. Keep that link change constrained to the exact matching cycle pair.
+create or replace function public.pickup_touch_early_departure_request()
+returns trigger language plpgsql security definer set search_path=public,pg_temp as $$
+begin
+  if old.status in ('REJECTED','CANCELLED','COMPLETED') then
+    raise exception 'early_departure_terminal' using errcode='P0001';
+  end if;
+  if new.id is distinct from old.id or new.student_id is distinct from old.student_id
+     or new.membership_id is distinct from old.membership_id
+     or new.school_date is distinct from old.school_date
+     or new.requested_by is distinct from old.requested_by
+     or new.collector_id is distinct from old.collector_id
+     or new.reason is distinct from old.reason
+     or new.requested_pickup_at is distinct from old.requested_pickup_at
+     or new.created_at is distinct from old.created_at then
+    raise exception 'early_departure_identity_immutable' using errcode='P0001';
+  end if;
+  if new.cycle_id is distinct from old.cycle_id and not (
+    old.status='APPROVED' and new.status='COMPLETED'
+    and public.pickup_actor_can_confirm_release()
+    and exists (
+      select 1 from public.pickup_cycles released
+      where released.cycle_id=new.cycle_id and released.state='RELEASED'
+        and released.student_id=old.student_id and released.school_date=old.school_date
+        and released.membership_id=old.membership_id and released.collector_id=old.collector_id
+    )
+    and exists (
+      select 1 from public.pickup_cycles cancelled
+      where cancelled.cycle_id=old.cycle_id and cancelled.state='CANCELLED'
+        and cancelled.student_id=old.student_id and cancelled.school_date=old.school_date
+        and cancelled.membership_id=old.membership_id
+    )
+  ) then
+    raise exception 'early_departure_identity_immutable' using errcode='P0001';
+  end if;
+  if new.version<>old.version+1 then
+    raise exception 'early_departure_version_must_increment' using errcode='P0001';
+  end if;
+  if not (
+    (old.status='PENDING' and new.status in ('APPROVED','REJECTED','CANCELLED'))
+    or (old.status='APPROVED' and new.status in ('COMPLETED','CANCELLED'))
+  ) then
+    raise exception 'early_departure_transition_invalid' using errcode='P0001';
+  end if;
+  new.updated_at:=clock_timestamp();
+  return new;
+end $$;
+
 -- Ordinary new cycles still begin WAITING. A security-definer early-departure
 -- handoff may create a separate RELEASED row only when its approved request
 -- points to a matching CANCELLED regular cycle and the actor has live release authority.
