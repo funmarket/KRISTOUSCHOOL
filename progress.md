@@ -347,3 +347,40 @@ test warnings and Vite native-loader/chunk-size warnings remain non-fatal.
 GitHub CI and live authenticated Browser/Telegram acceptance remain subsequent
 gates. No migration, hosted Supabase mutation, Edge Function change, deployment,
 Pickup R2 work or PR merge is claimed.
+
+## Telegram Pickup policy transport parity (2026-11-29)
+
+Local implementation candidate on `fix/telegram-pickup-transport-parity`, based on
+`origin/main` at `a0abe18fd14f664226729c3511525229bd65fc06`. The prior unused local
+`feat/auth-bridge-unified-session` branch was removed; this work does not change Telegram
+account linking, launch identity, or session behavior.
+
+The Pickup policy domain adapter routes Telegram policy-list, policy-create,
+policy-replace, and active-class reads through the existing `telegram-private-ops`
+gateway. The class projection returns only active class IDs/names, rather than fetching
+student rosters for a policy form. The gateway executes existing policy RPCs in its
+authenticated actor transaction; RPC authorization remains authoritative. Browser
+continues using the same adapter's existing direct Supabase calls. Telegram host detection
+is independent of `initData` availability, so a Telegram WebView missing launch data fails
+closed instead of falling through to anonymous PostgREST. No account-link/challenge/session
+behavior or schema migration changed.
+
+Post-edit verification on 2026-11-29: `node --test tests/pickup-dismissal-policy-admin.test.mjs tests/telegram-private-ops.test.mjs tests/arch-db-repair-01.test.mjs`
+passed 18/18 (`.evidence/logs/20261129T114826Z_pickup-transport-regression-2.log`);
+`npm run lint` exited 0 (`.evidence/logs/20261129T114834Z_lint-verified.log`);
+`npm test` passed 317/317 (`.evidence/logs/20261129T114834Z_test-verified.log`);
+`npm run build` exited 0 (`.evidence/logs/20261129T114834Z_build-verified.log`); and
+`node --test tests/arch-08-global-invariants.test.mjs` passed 4/4
+(`.evidence/logs/20261129T114834Z_arch08-verified.log`). Existing non-fatal esbuild
+`import.meta`, Vite native-loader, and bundle-size warnings remain. Telegram Pickup
+Realtime still uses its existing 12-second polling fallback because it has no Supabase
+Auth identity for a private Realtime subscription. The gateway's existing fresh-`initData`
+age limit remains unchanged. Source commit `c9ba374d922134f155798cdc867171a4638385a3`
+was pushed to `fix/telegram-pickup-transport-parity`; GitHub's Vercel status reports
+`Deployment has completed` and its preview comment check is successful. The branch
+preview alias is `https://kristouschool-git-fix-telegram-pickup-transport-parity-wise2030.vercel.app`.
+The connected Vercel API account does not expose this project, and direct HTTP verification
+was blocked by the workspace proxy (HTTP CONNECT 403). No hosted Supabase mutation or
+Edge Function deployment has occurred, so this preview still depends on the currently
+deployed gateway contract. No PR or live Telegram behavior has been verified. No next
+packet was started.

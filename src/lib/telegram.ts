@@ -18,6 +18,11 @@ declare global {
   }
 }
 
+/** Detect the Telegram host even when initData is missing or not yet available. */
+export function isTelegramWebAppRuntime(): boolean {
+  return typeof window !== 'undefined' && Boolean(window.Telegram?.WebApp);
+}
+
 /** Returns raw initData; the server must verify Telegram's signature before using it. */
 export function getTelegramWebAppInitData(): string | null {
   const initData = window.Telegram?.WebApp?.initData;

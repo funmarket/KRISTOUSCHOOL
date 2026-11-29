@@ -574,6 +574,7 @@ test('TG-RECOVERY-01 (IdentityContext handoff & TG-13): Telegram startup authent
             contents: `
               export const initializeTelegramWebApp = () => {};
               export const getTelegramWebAppInitData = () => globalThis.__REPAIR01_TG_INIT__ || null;
+              export const isTelegramWebAppRuntime = () => Boolean(globalThis.__REPAIR01_TG_INIT__);
               export const createTelegramLinkUrl = (code) => 'https://t.me/KristouBot?startapp=' + code;
             `,
           }));

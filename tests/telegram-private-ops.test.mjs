@@ -31,7 +31,7 @@ async function initData({ authDate = Math.floor(Date.now() / 1000), userId = 900
   return params.toString();
 }
 
-function fakeDatabase({ accountStatus = 'APPROVED', role = 'PARENT', banned = false, throwError = null } = {}) {
+function fakeDatabase({ accountStatus = 'APPROVED', role = 'PARENT', banned = false, throwError = null, activeYearCount = 1 } = {}) {
   const statements = [];
   const database = {
     statements,
@@ -47,6 +47,9 @@ function fakeDatabase({ accountStatus = 'APPROVED', role = 'PARENT', banned = fa
         assert.equal(authenticatedRole, true, `database operation must execute as authenticated: ${text}`);
         if (text.startsWith('select id::text as id, account_status')) return [{ id: ACTOR, account_status: accountStatus }];
         if (text.startsWith('select role::text as role')) return [{ role }];
+        if (text.startsWith('select id::text as id from public.academic_years')) {
+          return Array.from({length: activeYearCount}, (_, index) => ({ id: `00000000-0000-4000-8000-00000000010${index}` }));
+        }
         if (throwError && !text.startsWith('select id::text as id') && !text.startsWith('select role::text as role')) {
           throw new Error(throwError);
         }
@@ -271,6 +274,10 @@ test('all G4/G5/G6 pickup gateway operations enforce validation, authenticated r
     ['pickup.completeEarly', { earlyDepartureId: U1, collectorId: U2, requestId: U3, expectedVersion: 2, inPersonVerified: true, handoffNotes: 'Signed out' }, 'complete_early_departure_release('],
     ['pickup.outboxSummary', {}, 'get_pickup_outbox_summary('],
     ['pickup.retryOutbox', { requestId: U3 }, 'retry_failed_pickup_notifications('],
+    ['pickup.dismissalPolicies', { includeExpired: true }, 'list_pickup_dismissal_policies('],
+    ['pickup.activeClasses', {}, 'from public.school_classes'],
+    ['pickup.createDismissalPolicy', { classId: null, weekday: 1, opensAt: '08:00', closesAt: '15:00', effectiveFrom: '2026-09-01', effectiveUntil: null, reason: 'School schedule' }, 'create_pickup_dismissal_policy('],
+    ['pickup.replaceDismissalPolicy', { policyId: U1, opensAt: '08:00', closesAt: '15:00', effectiveFrom: '2026-09-01', effectiveUntil: null, reason: 'Updated schedule' }, 'replace_pickup_dismissal_policy('],
   ];
 
   for (const [operation, params, expectedSql] of validPickupCalls) {
@@ -281,6 +288,23 @@ test('all G4/G5/G6 pickup gateway operations enforce validation, authenticated r
     assert.equal(res.status, 200, `${operation} should return 200`);
     assert.equal(sql.statements.some(({ text }) => text.includes(expectedSql)), true, `${operation} must call ${expectedSql}`);
     assert.equal(sql.statements.some(({ text }) => text === 'set local role authenticated'), true);
+    if (operation === 'pickup.activeClasses') {
+      const statement = sql.statements.find(({ text }) => text.includes(expectedSql));
+      assert.match(statement.text, /academic_year_id = \?::uuid/);
+      assert.match(statement.text, /is_archived = false/);
+      assert.doesNotMatch(statement.text, /roster|student|guardian/i);
+      assert.equal(sql.statements.some(({ text }) => text.startsWith('select id::text as id from public.academic_years')), true);
+    }
+  }
+
+  for (const activeYearCount of [0, 2]) {
+    const sql = fakeDatabase({ role: 'APP_ADMIN', activeYearCount });
+    const response = await handleTelegramPrivateOps(makeRequest(null, {
+      initData: await initData(), operation: 'pickup.activeClasses', params: {},
+    }), deps(sql));
+    assert.equal(response.status, 422);
+    assert.equal((await response.json()).error, 'active_academic_year_unavailable');
+    assert.equal(sql.statements.some(({ text }) => text.includes('from public.school_classes')), false);
   }
 
   const badRequests = [
@@ -291,6 +315,10 @@ test('all G4/G5/G6 pickup gateway operations enforce validation, authenticated r
     ['pickup.reviewEarly', { earlyDepartureId: U1, requestId: U3, decision: 'REJECTED', expectedVersion: 1 }],
     ['pickup.completeEarly', { earlyDepartureId: U1, collectorId: U2, requestId: U3, expectedVersion: 2, inPersonVerified: 'yes' }],
     ['pickup.retryOutbox', { requestId: 'not-a-uuid' }],
+    ['pickup.createDismissalPolicy', { classId: null, weekday: 7, opensAt: '08:00', closesAt: '15:00', effectiveFrom: '2026-09-01', reason: 'School schedule' }],
+    ['pickup.createDismissalPolicy', { classId: null, weekday: 1, opensAt: '25:00', closesAt: '15:00', effectiveFrom: '2026-09-01', reason: 'School schedule' }],
+    ['pickup.createDismissalPolicy', { classId: null, weekday: 1, opensAt: '08:00', closesAt: '15:00', effectiveFrom: '2026-02-30', reason: 'School schedule' }],
+    ['pickup.createDismissalPolicy', { classId: null, weekday: 1, opensAt: '08:00', closesAt: '15:00', effectiveFrom: '2026-09-02', effectiveUntil: '2026-09-01', reason: 'School schedule' }],
   ];
   for (const [operation, params] of badRequests) {
     const sql = fakeDatabase({ role: 'APP_ADMIN' });
@@ -308,6 +336,8 @@ test('all G4/G5/G6 pickup gateway operations enforce validation, authenticated r
     ['early_departure_not_approved', 409],
     ['pickup_release_authority_revoked', 403],
     ['insufficient_pickup_scope', 403],
+    ['pickup_app_admin_required', 403],
+    ['dismissal_policy_overlaps_existing', 409],
     ['cycle_date_mismatch', 422],
     ['early_departure_not_found', 422],
     ['schedule_unavailable', 422],
