@@ -9,11 +9,14 @@ import type {
   PickupAuthorizedCollectorSummary,
   PickupCommandOutcome,
   PickupCycleRecord,
+  PickupParentChildDay,
+  PickupStaffClassDay,
   PickupDurableState,
   PickupReadResult,
   PickupReasonCode,
   PickupWindowStatus,
 } from './pickupTypes.ts';
+import { mapParentDay, mapStaffClassDay } from './pickupReadModelTransport.ts';
 import {
   extractPickupErrorCode,
   isTelegramRuntime,
@@ -77,6 +80,7 @@ function mapAttendanceReason(raw: string): PickupReasonCode | null {
   return UNAVAILABLE_ELIGIBILITY_CODES.has(raw) ? 'attendance_unavailable' : null;
 }
 
+
 function mapBoardRow(raw: unknown, syncedAt: string, nowMs: number): PickupCycleRecord | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Record<string, unknown>;
@@ -101,12 +105,12 @@ function mapBoardRow(raw: unknown, syncedAt: string, nowMs: number): PickupCycle
   const matchedCollector = collectorLabel ? collectors.find((c) => c.fullName === collectorLabel) : undefined;
 
   return {
-    cycleId: row.cycle_id,
+    cycleId: row.cycle_id!,
     studentId: row.student_id,
     studentName: row.student_label,
     studentPhotoUrl: null,
-    classId: row.class_id,
-    className: row.class_label,
+    classId: row.class_id!,
+    className: row.class_label!,
     schoolDate: row.school_date,
     windowId: row.schedule_available ? `${row.class_id}:${row.school_date}` : null,
     windowLabel,
@@ -117,7 +121,7 @@ function mapBoardRow(raw: unknown, syncedAt: string, nowMs: number): PickupCycle
     attendanceReasonCode: row.eligible ? null : (mapAttendanceReason(reasonRaw) ?? 'attendance_ineligible'),
     serverEligibilityReason: reasonRaw,
     state: row.state as PickupDurableState,
-    version: row.version,
+    version: row.version!,
     parentArrivedAt: row.arrival_at ?? null,
     arrivedByUserId: null,
     arrivalActorLabel: row.arrival_actor_label ?? null,
@@ -182,11 +186,33 @@ export async function fetchPickupBoardCyclesTransport(
     const syncedAt = new Date().toISOString();
     const nowMs = Date.now();
     const mapped: PickupCycleRecord[] = [];
+    const parentChildren: PickupParentChildDay[] = [];
+    const staffClasses: PickupStaffClassDay[] = [];
     for (const row of rawData) {
-      const parsed = mapBoardRow(row, syncedAt, nowMs);
-      if (!parsed) {
+      if (!row || typeof row !== 'object') {
         return { ok: false, status: 'ERROR', availability: 'ERROR', records: [], lastSyncedAt: null, errorCode: 'unknown_outcome_verify_required', errorMessage: 'Malformed pickup board row returned by server.' };
       }
+      const objectRow = row as Record<string, unknown>;
+      const model = objectRow.read_model && typeof objectRow.read_model === 'object' ? objectRow.read_model as Record<string, unknown> : null;
+      if (model?.rowKind === 'CLASS_SUMMARY') {
+        const summary = mapStaffClassDay(objectRow);
+        if (!summary) return { ok: false, status: 'ERROR', availability: 'ERROR', records: [], lastSyncedAt: null, errorCode: 'unknown_outcome_verify_required', errorMessage: 'Malformed class-day summary returned by server.' };
+        staffClasses.push(summary);
+        continue;
+      }
+      if (typeof objectRow.student_id === 'string' && model?.studentId) {
+        const day = mapParentDay(objectRow);
+        if (!day) return { ok: false, status: 'ERROR', availability: 'ERROR', records: [], lastSyncedAt: null, errorCode: 'unknown_outcome_verify_required', errorMessage: 'Malformed child-day summary returned by server.' };
+        parentChildren.push(day);
+      }
+      if (objectRow.cycle_id === null || objectRow.cycle_id === undefined) {
+        if (!(model?.rowKind === 'CLASS_SUMMARY') && !(typeof objectRow.student_id === 'string' && model?.studentId)) {
+          return { ok: false, status: 'ERROR', availability: 'ERROR', records: [], lastSyncedAt: null, errorCode: 'unknown_outcome_verify_required', errorMessage: 'Unrecognized cycle-free pickup row returned by server.' };
+        }
+        continue;
+      }
+      const parsed = mapBoardRow(objectRow, syncedAt, nowMs);
+      if (!parsed) return { ok: false, status: 'ERROR', availability: 'ERROR', records: [], lastSyncedAt: null, errorCode: 'unknown_outcome_verify_required', errorMessage: 'Malformed pickup cycle row returned by server.' };
       mapped.push(parsed);
     }
 
@@ -215,7 +241,7 @@ export async function fetchPickupBoardCyclesTransport(
       }
     }
 
-    return { ok: true, status: 'READY', availability: 'READY', records: mapped, lastSyncedAt: syncedAt };
+    return { ok: true, status: 'READY', availability: 'READY', records: mapped, parentChildren, staffClasses, lastSyncedAt: syncedAt };
   } catch (err) {
     const { code, message } = extractPickupErrorCode(err);
     if (code === 'pickup_backend_unavailable' || code === 'backend_unavailable') {

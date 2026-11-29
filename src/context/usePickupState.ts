@@ -69,6 +69,8 @@ export function usePickupState({ currentUser, identityContext, getCurrentIdentit
   const readOperationReceipt = adapters?.readOperationReceipt ?? defaultReadPickupOperationReceipt;
 
   const [pickupCycles, setPickupCycles] = useState<PickupCycleRecord[]>([]);
+  const [pickupParentChildren, setPickupParentChildren] = useState<NonNullable<PickupReadResult['parentChildren']>>([]);
+  const [pickupStaffClasses, setPickupStaffClasses] = useState<NonNullable<PickupReadResult['staffClasses']>>([]);
   const [pickupStatus, setPickupStatus] = useState<BackendOpStatus>('BLOCKED_BACKEND');
   const [pickupAvailability, setPickupAvailability] = useState<PickupAvailabilityStatus>('UNAVAILABLE');
   const [pickupError, setPickupError] = useState<string | null>(null);
@@ -97,7 +99,7 @@ export function usePickupState({ currentUser, identityContext, getCurrentIdentit
           lastSyncedAt: null, errorCode: 'actor_not_authorized', errorMessage: 'Approved eligible account required for pickup access.',
         };
         if (effectiveMountedRef.current) {
-          setPickupCycles([]); setPickupStatus('UNAUTHORIZED'); setPickupAvailability('UNAUTHORIZED');
+          setPickupCycles([]); setPickupParentChildren([]); setPickupStaffClasses([]); setPickupStatus('UNAUTHORIZED'); setPickupAvailability('UNAUTHORIZED');
           setPickupError(denied.errorMessage ?? null); setPickupErrorCode('actor_not_authorized'); setPickupLastSyncedAt(null);
         }
         return denied;
@@ -116,7 +118,7 @@ export function usePickupState({ currentUser, identityContext, getCurrentIdentit
         setPickupErrorCode(res.ok ? null : res.errorCode ?? null);
         setPickupLastSyncedAt(res.lastSyncedAt);
         if (res.ok && res.availability === 'READY') {
-          setPickupCycles(res.records);
+          setPickupCycles(res.records); setPickupParentChildren(res.parentChildren ?? []); setPickupStaffClasses(res.staffClasses ?? []);
           setPickupMutationState((prev) =>
             Object.fromEntries(
               Object.entries(prev).filter(([cycleId, entry]) =>
@@ -127,7 +129,7 @@ export function usePickupState({ currentUser, identityContext, getCurrentIdentit
             ),
           );
         } else if (res.availability === 'UNAUTHORIZED') {
-          setPickupCycles([]);
+          setPickupCycles([]); setPickupParentChildren([]); setPickupStaffClasses([]);
         }
         return res;
       } catch (err) {
@@ -156,7 +158,7 @@ export function usePickupState({ currentUser, identityContext, getCurrentIdentit
 
   const clearPickupState = useCallback(() => {
     readReqGenRef.current += 1;
-    setPickupCycles([]); setPickupStatus('BLOCKED_BACKEND'); setPickupAvailability('UNAVAILABLE');
+    setPickupCycles([]); setPickupParentChildren([]); setPickupStaffClasses([]); setPickupStatus('BLOCKED_BACKEND'); setPickupAvailability('UNAVAILABLE');
     setPickupError(null); setPickupErrorCode(PICKUP_BACKEND_UNAVAILABLE_CODE);
     setPickupLastSyncedAt(null); setPickupMutationState({}); setIsLoadingPickup(false);
     clearPickupAdminState();
@@ -236,7 +238,7 @@ export function usePickupState({ currentUser, identityContext, getCurrentIdentit
       try {
         const board = await fetchCycles({ role });
         if (isMatchingApprovedAccountContext(origin, getCurrentIdentity(), effectiveMountedRef.current) && board.ok && board.availability === 'READY') {
-          setPickupCycles(board.records); setPickupStatus(board.status); setPickupAvailability(board.availability); setPickupLastSyncedAt(board.lastSyncedAt);
+          setPickupCycles(board.records); setPickupParentChildren(board.parentChildren ?? []); setPickupStaffClasses(board.staffClasses ?? []); setPickupStatus(board.status); setPickupAvailability(board.availability); setPickupLastSyncedAt(board.lastSyncedAt);
           const matched = board.records.find((r) => r.cycleId === cycleId);
           if (matched) return { ...conflict, serverRecord: matched };
         }
@@ -272,7 +274,7 @@ export function usePickupState({ currentUser, identityContext, getCurrentIdentit
           const matched = board.records.find((r) => r.cycleId === cycleId);
           if (hasCommittedPickupTransition(matched, cycleId, operation)) {
             if (effectiveMountedRef.current) {
-              setPickupCycles(board.records); setPickupStatus(board.status); setPickupAvailability(board.availability); setPickupLastSyncedAt(board.lastSyncedAt);
+              setPickupCycles(board.records); setPickupParentChildren(board.parentChildren ?? []); setPickupStaffClasses(board.staffClasses ?? []); setPickupStatus(board.status); setPickupAvailability(board.availability); setPickupLastSyncedAt(board.lastSyncedAt);
             }
             return { ...outcome, updatedRecord: matched };
           }
@@ -414,7 +416,7 @@ export function usePickupState({ currentUser, identityContext, getCurrentIdentit
   const pickupRecords: PickupRecord[] = useMemo(() => pickupCycles.map(toLegacyPickupRecord), [pickupCycles]);
 
   return {
-    pickupCycles, pickupRecords, pickupStatus, pickupAvailability, pickupError, pickupErrorCode,
+    pickupCycles, pickupParentChildren, pickupStaffClasses, pickupRecords, pickupStatus, pickupAvailability, pickupError, pickupErrorCode,
     pickupLastSyncedAt, pickupMutationState, isLoadingPickup, refreshPickupBoard, refreshPickupBoardForUser,
     verifyPickupOperationReceipt, markPickupArrived, confirmPickupRelease, clearPickupState,
     ...adminActions,

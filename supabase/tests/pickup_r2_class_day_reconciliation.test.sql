@@ -191,5 +191,49 @@ select extensions.is((public.provision_pickup_cycles((clock_timestamp() at time 
 reset role;
 select extensions.is((select state from public.pickup_cycles where student_id='10000000-0000-4000-9500-000000000030' order by created_at desc limit 1),'RELEASED','RELEASED remains a physical handoff after reconciliation');
 
+-- Build parent-arrived and newly-cancelled examples for R3 read-model coverage.
+select set_config('test.r3_arrived_cycle_id',(select cycle_id::text from public.pickup_cycles
+  where student_id='10000000-0000-4000-9500-000000000031' and state='WAITING' order by created_at desc limit 1),true);
+select set_config('request.jwt.claim.sub','10000000-0000-4000-9500-000000000006',true);
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-9500-000000000006","role":"authenticated"}',true); set local role authenticated;
+select extensions.is((public.parent_arrived(current_setting('test.r3_arrived_cycle_id')::uuid,'10000000-0000-4000-9500-000000000071','10000000-0000-4000-9500-000000000390',1)->>'state'),'PARENT_ARRIVED','parent arrival command establishes the read-model arrived state');
+reset role;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-9500-000000000003',true);
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-9500-000000000003","role":"authenticated"}',true); set local role authenticated;
+select extensions.is((public.save_attendance_register(
+  '10000000-0000-4000-9500-000000000023',(clock_timestamp() at time zone 'Africa/Tunis')::date,1,
+  public.get_attendance_register('10000000-0000-4000-9500-000000000023',(clock_timestamp() at time zone 'Africa/Tunis')::date,'10000000-0000-4000-9500-000000000003')->>'rosterFingerprint',
+  '10000000-0000-4000-9500-000000000391',
+  '[{"studentId":"10000000-0000-4000-9500-000000000036","mark":"ABSENT"}]'::jsonb,
+  true,'R3 attendance correction','10000000-0000-4000-9500-000000000003')->>'version'),'2','teacher correction uses the authoritative attendance RPC');
+reset role;
+
+-- R3 read models: verified links and authorized classes remain visible without cycles.
+reset role;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-9500-000000000006',true);
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-9500-000000000006","role":"authenticated"}',true); set local role authenticated;
+select extensions.is((select count(*)::int from public.get_pickup_parent_board()),7,'parent board returns every active verified linked child, including zero-cycle children');
+select extensions.is((select read_model->>'attendanceState' from public.get_pickup_parent_board() where student_id='10000000-0000-4000-9500-000000000034'),'NOT_MARKED','parent read model represents an unmarked attendance entry explicitly');
+select extensions.is((select read_model->>'attendanceState' from public.get_pickup_parent_board() where student_id='10000000-0000-4000-9500-000000000036'),'ABSENT','parent read model represents submitted absence');
+select extensions.is((select read_model->>'attendanceState' from public.get_pickup_parent_board() where student_id='10000000-0000-4000-9500-000000000033'),'EXCUSED','parent read model represents excused attendance');
+select extensions.is((select read_model->>'cycleState' from public.get_pickup_parent_board() where student_id='10000000-0000-4000-9500-000000000031'),'PARENT_ARRIVED','parent read model represents announced arrival');
+select extensions.is((select read_model->>'cycleState' from public.get_pickup_parent_board() where student_id='10000000-0000-4000-9500-000000000030'),'RELEASED','parent read model represents completed handoff');
+select extensions.is((select read_model->>'cycleState' from public.get_pickup_parent_board() where student_id='10000000-0000-4000-9500-000000000036'),'CANCELLED','parent read model exposes cancellation without treating it as release');
+select extensions.is((select read_model->'earlyDeparture'->>'status' from public.get_pickup_parent_board() where student_id='10000000-0000-4000-9500-000000000035'),'COMPLETED','parent read model exposes completed early departure');
+select extensions.is((select jsonb_array_length(read_model->'collectors') from public.get_pickup_parent_board() where student_id='10000000-0000-4000-9500-000000000030'),1,'parent board includes a verified active collector on a zero or active cycle child');
+select extensions.is((select jsonb_array_length(c->'pickupAuthorizedNames') from jsonb_array_elements(public.get_my_school_context()->'children') c where c->>'id'='10000000-0000-4000-9500-000000000030'),1,'My Kids projection uses the verified collector read model');
+reset role;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-9500-000000000004',true);
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-9500-000000000004","role":"authenticated"}',true); set local role authenticated;
+select extensions.is((select read_model->>'boardState' from public.get_pickup_staff_board('10000000-0000-4000-9500-000000000021') where read_model->>'rowKind'='CLASS_SUMMARY'),'ATTENDANCE_NOT_SUBMITTED','assigned teacher receives a class summary even when its queue has zero cycles');
+select extensions.throws_ok($$select * from public.get_pickup_staff_board('10000000-0000-4000-9500-000000000020')$$,'P0001','insufficient_pickup_scope','teacher cannot read a different class');
+reset role;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-9500-000000000001',true);
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-9500-000000000001","role":"authenticated"}',true); set local role authenticated;
+select extensions.ok(has_function_privilege('authenticated','public.get_pickup_parent_board()','EXECUTE'),'authenticated role can execute parent read RPC');
+select extensions.ok(not has_function_privilege('anon','public.get_pickup_parent_board()','EXECUTE'),'anon cannot execute parent read RPC');
+select extensions.ok(to_regprocedure('public.pickup_resolve_class_schedule(uuid,date)') is null,'class schedule helper does not add a public RPC');
+reset role;
+
 select * from extensions.finish();
 rollback;

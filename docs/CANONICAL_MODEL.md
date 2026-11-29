@@ -2,7 +2,7 @@
 
 Status: **ACTIVE DATA + AUTHORITY CONTRACT**
 
-Revision: **2026-11-29 — R2 canonical class/day Pickup reconciliation**. Repository: `funmarket/KRISTOUSCHOOL`. One school only.
+Revision: **2026-11-29 — R3 child/day Pickup read models**. Repository: `funmarket/KRISTOUSCHOOL`. One school only.
 
 This document defines canonical concepts, relationships, write owners and invariants. Accepted behavior is in [requirements.md](../requirements.md) (DOC-D1); architecture is in [structure.md](../structure.md) (DOC-D2). The Owner-approved **KRISTOU SCHOOL Master Execution Plan, revision 3**, saved as `KRISTOU_MASTER_EXECUTION_PLAN(1).txt`, SHA-256 `d0213cd47d3cbf94d749a7234a9ab29cc965448c0c39850f9d234978b053e3cd`, owns roadmap/dependencies. Dated implementation proof belongs in [progress.md](../progress.md); durable architectural decisions are recorded in [docs/DECISIONS.md](DECISIONS.md).
 
@@ -956,6 +956,12 @@ Next proposed document: **docs/DECISIONS.md (DOC-D4)**, only upon explicit instr
 `pickup_cycles` history distinguishes WAITING, PARENT_ARRIVED, RELEASED and CANCELLED. CANCELLED is a non-handoff terminal history row with cancellation reason/actor/time; it is not shown in live queue projections and does not satisfy release. A future eligible correction may create a separate active row for the same student/date, while unique constraints permit only one active cycle. RELEASED is written only by the verified physical-handoff RPC.
 
 Pickup owns `reconcile_pickup_class_day(class_id, school_date)`, serialized by the canonical class/date lock. It reads the submitted homeroom register, current eligibility/schedule and early-departure state; it cancels only WAITING cycles and preserves PARENT_ARRIVED/RELEASED. Attendance, policy changes, timing overrides, early-departure status changes and manual provisioning delegate to this owner. Cancellation of an early-departure request is authorized only for its Parent requester or authorized release staff.
+
+## R3 — Complete child/day Pickup read models
+
+Pickup read RPCs are projections over canonical Family links, student/class membership, submitted Attendance, Pickup schedules, collector authorization, early-departure requests and custody cycles. `get_pickup_parent_board()` begins with active verified parent-child links and returns one child/day row even without a cycle. `get_pickup_staff_board(class_id)` begins with non-archived active-year classes within server-verified role/class scope and returns a summary row even when no cycle exists. Its four distinct non-error states are `NO_SCHEDULE`, `ATTENDANCE_NOT_SUBMITTED`, `QUEUE_EMPTY` and `ALL_RELEASED`.
+
+The class schedule resolver delegates to the same Pickup schedule selector used by the pupil schedule RPC, including policy precedence and same-day timing overrides. Parent attendance is sourced from `get_pickup_student_eligibility`; verified, active collectors are sourced from Pickup-owned authorization records. `get_my_school_context()` projects the same child/day data for My Kids and does not create a second attendance or guardian authority. Read-model rows do not authorize writes; arrival and release remain guarded by the existing atomic Pickup RPCs. Telegram link/auth and private-operation transport are unchanged.
 
 ## P1-DB — class Pickup window overlay and submitted-attendance orchestration
 

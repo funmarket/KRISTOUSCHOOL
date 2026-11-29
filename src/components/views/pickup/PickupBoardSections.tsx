@@ -19,6 +19,7 @@ import {
   type PickupCycleRecord,
   type PickupMutationEntry,
 } from '../../../lib/domains/pickup.ts';
+import type { PickupParentChildDay } from '../../../lib/domains/pickupTypes.ts';
 import { HOMEPAGE_COMMON_TEXT, pickText } from '../../../i18n/homepages.ts';
 import { PickupChildAvatar } from './PickupChildAvatar.tsx';
 import {
@@ -37,12 +38,25 @@ export interface PickupParentSectionProps {
   t: (key: TranslationKey) => string;
   userChildren: Child[];
   pickupCycles: PickupCycleRecord[];
+  parentChildren?: PickupParentChildDay[];
   pickupAvailability: PickupAvailabilityStatus;
   pickupMutationState: Record<string, PickupMutationEntry>;
   isLoadingPickup: boolean;
   onRefresh: () => void;
   onAnnounceArrival: (input: AnnounceArrivalInput) => void;
   onVerifyReceipt?: (cycleId: string) => void;
+}
+
+function getTunisDateTime(date = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Tunis', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(date);
+  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? '';
+  const datePart = `${part('year')}-${part('month')}-${part('day')}`;
+  const timePart = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Africa/Tunis', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).format(date);
+  return `${datePart} ${timePart}`;
 }
 
 interface ParentDisplayChild {
@@ -54,7 +68,7 @@ interface ParentDisplayChild {
 }
 
 export const PickupParentSection: React.FC<PickupParentSectionProps> = ({
-  currentUserId, language, t, userChildren, pickupCycles, pickupAvailability,
+  currentUserId, language, t, userChildren, pickupCycles, parentChildren = [], pickupAvailability,
   pickupMutationState, isLoadingPickup, onRefresh, onAnnounceArrival, onVerifyReceipt,
 }) => {
   const [selectedCollectors, setSelectedCollectors] = useState<Record<string, string>>({});
@@ -114,15 +128,37 @@ export const PickupParentSection: React.FC<PickupParentSectionProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {displayChildren.map((child) => {
             const cycle = child.cycle;
+            const day = parentChildren.find((item) => item.studentId === child.id);
             const mutation = cycle ? pickupMutationState[cycle.cycleId] : undefined;
             const presentation = derivePickupPresentationState(cycle, { readAvailability: pickupAvailability, mutation });
             const badge = getPickupBadgeMeta(presentation, t);
             const deliveryMeta = getPickupDeliveryBadgeMeta(deriveNotificationDeliveryStatus(cycle, mutation), t);
-            const activeCollectors = cycle ? cycle.authorizedCollectors.filter((c) => c.status === 'ACTIVE') : [];
+            const activeCollectors = day?.collectors ?? (cycle ? cycle.authorizedCollectors.filter((c) => c.status === 'ACTIVE') : []);
             const chosenCollectorId =
               (cycle && selectedCollectors[cycle.cycleId]) || cycle?.intendedCollectorId || activeCollectors[0]?.collectorId || '';
             const canAnnounce = canActorTriggerArrivalUi(cycle, pickupAvailability, mutation);
             const windowStatusLabel = cycle ? resolvePickupWindowStatusLabel(cycle.windowStatus, t) : null;
+            const localize = (ar: string, fr: string, en: string) => pickText({ ar, fr, en, es: en, de: en, pt: en }, language);
+            const timeLabel = (raw: string | null | undefined) => raw ? raw.slice(0, 5) : '';
+            const tunisNow = getTunisDateTime();
+            let childDayStatus = badge.label;
+            let childDayTone = badge.toneClass;
+            if (!cycle && !day && pickupAvailability === 'READY') childDayStatus = localize('حالة الاستلام غير متاحة', 'État de sortie indisponible', 'Pickup status unavailable');
+            if (!cycle && day) {
+              if (day.attendanceState === 'NOT_MARKED') childDayStatus = localize('لم يتم تسجيل الحضور اليوم', 'Présence non enregistrée aujourd’hui', 'Not marked present today');
+              else if (day.attendanceState === 'ABSENT') childDayStatus = localize('غائب اليوم', 'Absent aujourd’hui', 'Absent today');
+              else if (day.attendanceState === 'EXCUSED') childDayStatus = localize('غياب بعذر اليوم', 'Absence justifiée aujourd’hui', 'Excused today');
+              else if (day.scheduleState === 'NO_SCHEDULE') childDayStatus = localize('لا يوجد جدول خروج اليوم', 'Aucun horaire de sortie aujourd’hui', 'No dismissal schedule today');
+              else if (day.opensAt && tunisNow < `${day.schoolDate} ${timeLabel(day.opensAt)}`) childDayStatus = localize(`يفتح عند ${timeLabel(day.opensAt)}`, `Ouvre à ${timeLabel(day.opensAt)}`, `Opens at ${timeLabel(day.opensAt)}`);
+              else if (day.closesAt && tunisNow >= `${day.schoolDate} ${timeLabel(day.closesAt)}`) childDayStatus = localize('انتهت نافذة الاستلام', 'La fenêtre de sortie est fermée', 'Pickup window closed');
+              else childDayStatus = localize('قائمة الاستلام قيد التحديث', 'La liste de sortie est en cours de mise à jour', 'Pickup queue is updating');
+              childDayTone = day.attendanceState === 'ABSENT' || day.attendanceState === 'EXCUSED'
+                ? 'bg-slate-100 text-slate-700 dark:bg-slate-900 dark:text-slate-300'
+                : 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200';
+            }
+            if (cycle?.state === 'WAITING' && canAnnounce) childDayStatus = localize('جاهز للاستلام', 'Prêt pour la sortie', 'Ready for pickup');
+            if (cycle?.state === 'WAITING' && !canAnnounce && cycle.windowStatus === 'NOT_STARTED') childDayStatus = localize(`يفتح عند ${timeLabel(day?.opensAt ?? cycle.windowStart)}`, `Ouvre à ${timeLabel(day?.opensAt ?? cycle.windowStart)}`, `Opens at ${timeLabel(day?.opensAt ?? cycle.windowStart)}`);
+
 
             return (
               <div key={child.id} data-testid={`pickup-parent-card-${child.id}`}
@@ -139,8 +175,8 @@ export const PickupParentSection: React.FC<PickupParentSectionProps> = ({
                   <span className="text-gray-500">{t('currentStatus')} :</span>
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span data-testid={`pickup-child-state-badge-${child.id}`}
-                      className={`font-bold px-3 py-1 rounded-xl text-[11px] ${badge.toneClass}`}>
-                      {badge.label}
+                      className={`font-bold px-3 py-1 rounded-xl text-[11px] ${childDayTone}`}>
+                      {cycle?.state === 'PARENT_ARRIVED' ? localize('تم إشعار المدرسة', 'École notifiée', 'School notified') : childDayStatus}
                     </span>
                     {deliveryMeta && (
                       <span data-testid={`pickup-delivery-status-badge-${child.id}`}
@@ -151,10 +187,16 @@ export const PickupParentSection: React.FC<PickupParentSectionProps> = ({
                   </div>
                 </div>
 
-                {!cycle && pickupAvailability === 'READY' && (
-                  <div data-testid={`pickup-no-cycle-notice-${child.id}`}
-                    className="rounded-2xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 p-3 text-xs text-amber-900 dark:text-amber-200">
-                    {t('pickupNoCycleNotice')}
+                {day && (
+                  <div className="space-y-2 text-xs text-gray-600 dark:text-gray-400" data-testid={`pickup-child-day-${child.id}`}>
+                    {day.scheduleState === 'AVAILABLE' && day.opensAt && day.closesAt && (
+                      <div className="flex items-center gap-1.5"><Clock className="w-3.5 h-3.5 shrink-0" />
+                        <span>{timeLabel(day.opensAt)} – {timeLabel(day.closesAt)} · Africa/Tunis</span></div>
+                    )}
+                    {!cycle && (day.attendanceState === 'NOT_MARKED' || day.attendanceState === 'ABSENT' || day.attendanceState === 'EXCUSED') && (
+                      <p>{day.attendanceState === 'NOT_MARKED' ? localize('لم يتم تسجيل الحضور اليوم', 'Présence non enregistrée aujourd’hui', 'Not marked present today') : day.attendanceState === 'ABSENT' ? localize('غائب اليوم', 'Absent aujourd’hui', 'Absent today') : localize('غياب بعذر اليوم', 'Absence justifiée aujourd’hui', 'Excused today')}</p>
+                    )}
+                    {activeCollectors.length > 0 && <p>{localize('المخولون بالاستلام', 'Personnes autorisées', 'Authorized collectors')}: {activeCollectors.map((collector) => collector.fullName).join(', ')}</p>}
                   </div>
                 )}
 
@@ -256,7 +298,7 @@ export const PickupParentSection: React.FC<PickupParentSectionProps> = ({
                   }`}>
                   {canAnnounce ? <ShieldCheck className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
                   <span>
-                    {canAnnounce ? t('arrived') : pickupAvailability === 'READY' ? badge.label : `${t('arrived')} (${pendingBackendLabel})`}
+                    {canAnnounce ? t('arrived') : pickupAvailability === 'READY' ? childDayStatus : `${t('arrived')} (${pendingBackendLabel})`}
                   </span>
                 </button>
               </div>

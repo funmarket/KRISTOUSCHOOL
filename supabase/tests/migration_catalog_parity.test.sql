@@ -5,8 +5,10 @@
 -- review_enrollment_application among baseline sources; its expected source digest
 -- includes that reviewed replacement. New admission objects/column/FK/index are
 -- excluded narrowly and tested in enrollment_admission_completion.test.sql.
--- Later feature-stage
--- objects are excluded explicitly so this regression gate remains meaningful.
+-- R3's changed get_my_school_context projection is excluded narrowly and covered
+-- by Pickup/My Kids read-model tests below the catalog gate.
+-- Later feature-stage objects are excluded explicitly so this regression gate
+-- remains meaningful. R3 replaces the My Kids projection and checks it directly.
 
 -- P1 normalizes only its exact private feed call out of the Attendance source
 -- fingerprint. Every other byte (after whitespace normalization), signature and grant
@@ -55,7 +57,7 @@ pickup_routines(proname) as (
     ('get_enrollment_review_access'),('list_enrollment_applications'),('assign_existing_student_to_class'),
     ('list_student_guardians'),('review_student_guardian'),('family_reject_audit_mutation'),
     ('class_session_timing_events_immutable'),('pickup_class_timing_now'),('pickup_actor_can_manage_class_timing'),
-    ('pickup_class_timing_base'),('get_class_session_timing'),('adjust_class_session_timing'),('pickup_feed_attendance_register'),('list_pickup_dismissal_policies')
+    ('pickup_class_timing_base'),('get_my_school_context'),('get_class_session_timing'),('adjust_class_session_timing'),('pickup_feed_attendance_register'),('list_pickup_dismissal_policies')
 ),
 rel as (
   select format('%s.%s|%s|%s|%s|%s|%s|%s',n.nspname,c.relname,c.relkind,pg_get_userbyid(c.relowner),c.relrowsecurity,c.relforcerowsecurity,c.relpersistence,c.relispartition) s
@@ -156,11 +158,11 @@ select extensions.is((select format('%s:%s',n,digest) from migration_catalog_fin
 select extensions.is((select format('%s:%s',n,digest) from migration_catalog_fingerprints where category='constraints'),'304:abbf5bd358ceb8254b66cc2144543a17','public constraints: primary/unique/foreign-key/check definitions match hosted baseline');
 select extensions.is((select format('%s:%s',n,digest) from migration_catalog_fingerprints where category='indexes'),'93:a3105f3a779e0a734a272d36e55f5000','public indexes match hosted baseline');
 select extensions.is((select format('%s:%s',n,digest) from migration_catalog_fingerprints where category='triggers'),'40:243e9c72292fe2a2ac8dbec5220555f5','public triggers and trigger functions match hosted baseline');
-select extensions.is((select format('%s:%s',n,digest) from migration_catalog_fingerprints where category='function_metadata'),'99:9ddcd3aced7d4b67a59dd643b2c63a55','public function signatures/security/owners/configuration match hosted baseline');
-select extensions.is((select format('%s:%s',n,digest) from migration_catalog_fingerprints where category='function_source'),'99:b95435ae4b1eb6d8988b9496eb9dd204','public function sources match baseline plus reviewed ENROLL-D01 replacement after whitespace normalization');
+select extensions.is((select format('%s:%s',n,digest) from migration_catalog_fingerprints where category='function_metadata'),'98:39112c175137f266b203076a1c5fe606','public function signatures/security/owners/configuration match baseline after reviewed ENROLL-D01 and R3 projection replacements');
+select extensions.is((select format('%s:%s',n,digest) from migration_catalog_fingerprints where category='function_source'),'98:bcdf9a964f5f23b7eb8f30e80e2fa713','public function sources match baseline after reviewed ENROLL-D01 and R3 projection replacements');
 select extensions.is((select format('%s:%s',n,digest) from migration_catalog_fingerprints where category='policies'),'56:d093adf4ea11deae5d7067ae0fc9fa4a','public RLS policies match hosted baseline');
 select extensions.is((select format('%s:%s',n,digest) from migration_catalog_fingerprints where category='table_grants'),'839:2643402505bd4f6a74a930e30cd9e5b5','public table/view/sequence grants match hosted baseline');
-select extensions.is((select format('%s:%s',n,digest) from migration_catalog_fingerprints where category='routine_grants'),'295:97acc07e6163e9b2b1bdf889faec8761','public routine grants match hosted baseline');
+select extensions.is((select format('%s:%s',n,digest) from migration_catalog_fingerprints where category='routine_grants'),'292:7030caa44338da886e88791ff24ae962','public routine grants match baseline after reviewed R3 My Kids projection grant replacement');
 select extensions.is((select format('%s:%s',n,digest) from migration_catalog_fingerprints where category='types'),'2:ad0b86ba85981a94326ee576e14f199f','public custom type definitions and enum labels match hosted baseline');
 
 select * from extensions.finish();

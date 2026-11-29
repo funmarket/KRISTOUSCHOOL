@@ -126,7 +126,7 @@ test('Step 3 Fixes 3 & 4 Guards: release requires PARENT_ARRIVED (never WAITING)
   assert.equal(derivePickupPresentationState(null, { readAvailability: 'UNAVAILABLE' }), 'UNAVAILABLE');
   assert.equal(derivePickupPresentationState(null, { readAvailability: 'ERROR' }), 'UNKNOWN');
   assert.equal(derivePickupPresentationState(null, { readAvailability: 'UNAUTHORIZED' }), 'DENIED');
-  assert.equal(derivePickupPresentationState(null, { readAvailability: 'READY' }), 'UNKNOWN');
+  assert.equal(derivePickupPresentationState(null, { readAvailability: 'READY' }), 'UNAVAILABLE');
 
   const waitingCycle = makeCycle();
   assert.equal(derivePickupPresentationState(waitingCycle, { readAvailability: 'READY' }), 'WAITING');
@@ -466,7 +466,7 @@ test('Step 3 Fixes 2, 4 & 6 UI + i18n: separate delivery badge, actor-change res
     pickupCycles: [makeCycle({ state: 'PARENT_ARRIVED', outboxStatus: 'PENDING_RETRY' })],
   };
   await act(async () => { root.render(React.createElement(PickupBoardView)); });
-  assert.equal(container.querySelector('[data-testid="pickup-child-state-badge-child-1"]').textContent, tEn('parentArrived'));
+  assert.equal(container.querySelector('[data-testid="pickup-child-state-badge-child-1"]').textContent, 'School notified');
   assert.equal(container.querySelector('[data-testid="pickup-delivery-status-badge-child-1"]').textContent, tEn('pickupDeliveryRetrying'));
 
   // 2. Fix 6: Manager actor-1 checks both attestation checkboxes, then actor switch to Manager actor-2 resets checkboxes & collector

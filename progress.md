@@ -451,3 +451,41 @@ assertions read from the fixture owner role. GitHub retried once after a separat
 runner port collision; the next full run is still required for acceptance.
 
 Subsequent database workflow runs exposed a stale early-departure test identity, verified the constrained request-to-handoff cycle relink, then passed the R2 pgTAP suite while catching legacy G6 expectations and a protected-table test read. The final workflow run passed on source commit `8bbbe50e67173c8d8c5fdbecee82aae370855226`: isolated Supabase startup and full migration reset, TypeScript generation and exact committed-type parity, all 20 pgTAP files (848 assertions), two-session Pickup concurrency, application and Telegram gateway tests, typecheck, and production build all succeeded (`https://github.com/funmarket/KRISTOUSCHOOL/actions/runs/46296467380`). Local `npm run lint`, `npm test` (318/318), `npm run build`, and `node --test tests/arch-08-global-invariants.test.mjs` (4/4) also exited 0 on the final code. The implementation and tests are on PR #56; hosted Supabase and Edge Functions remain untouched, and no next packet was started.
+
+R3 complete-child/day read-model work is in progress on
+`feat/r3-pickup-child-day-read-models`, based on merged PR #56 at
+`9dae44616e05fe435916828cfb7207f47ed247d8`. The migration uses timestamp
+`20261129191242` so it follows the already-merged R2 migration
+`20261129173239`; the originally requested `20261129000002` would sort before
+that dependency. Parent and staff board projections now include cycle-free
+child/class summaries, and My Kids receives attendance and verified collector
+data from the same parent projection. The existing Telegram auth/link/gateway
+source fingerprints are unchanged.
+
+Local verification on this candidate: `npm run lint` exit 0; `npm test` passed
+321/321; `npm run build` exit 0; `node --test
+tests/arch-08-global-invariants.test.mjs` passed 4/4; focused R3 frontend tests
+passed 3/3; `git diff --check` passed. The required `npm run db:reset && npm run
+db:test` could not proceed because `supabase start` is not running
+(`ResetLocalDbNotRunningError` in `.evidence/logs/20261129T194313Z_pickup-db-suite.log`).
+Migration replay, pgTAP, and generated-type parity therefore remain unverified
+locally. No hosted database or Edge Function was changed.
+
+The first PR #57 workflow run confirmed successful isolated migration replay,
+TypeScript generation, type upload, lint, application tests and build, then
+found database integration failures in catalog parity, legacy staff-board row
+counts, a protected test-fixture lookup, and the G6 handoff detail projection.
+The follow-up removes an unnecessary public schedule helper, keeps the existing
+`pickup_resolve_schedule` authority, separates class summaries from cycle
+assertions, moves fixture lookup before the authenticated role switch, and
+preserves the existing early-departure handoff detail fields. These corrections
+are committed for the final full workflow run.
+
+The final PR #57 workflow passed on source commit
+`19261d005be1912545ba0fb08f074c55c522c499` (run 87): isolated Supabase
+startup and complete migration replay, TypeScript generation and exact
+committed-type parity, all 20 pgTAP files (864 assertions), two-session Pickup
+concurrency, application and Telegram gateway tests, typecheck and production
+build. Local `npm run lint`, `npm test` (321/321), `npm run build`, and ARCH-08
+(4/4) also passed. PR #57 is open and unmerged; hosted Supabase and Edge
+Functions remain unchanged.

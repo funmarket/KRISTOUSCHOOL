@@ -193,6 +193,8 @@ const AppCoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) 
         messagesStatus: hydration.messagesStatus,
         messagesError: hydration.messagesError,
         pickupCycles: pickupState.pickupCycles,
+        pickupParentChildren: pickupState.pickupParentChildren,
+        pickupStaffClasses: pickupState.pickupStaffClasses,
         pickupRecords: pickupState.pickupRecords,
         pickupStatus: pickupState.pickupStatus,
         pickupAvailability: pickupState.pickupAvailability,

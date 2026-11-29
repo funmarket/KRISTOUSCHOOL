@@ -1,7 +1,7 @@
 # KRISTOU SCHOOL — ARCHITECTURAL DECISIONS
 
 Status: **ACTIVE ADR INDEX**
-Revision: **2026-11-29 — ADR-029 R2 canonical class/day Pickup reconciliation**
+Revision: **2026-11-29 — ADR-030 child/day Pickup read models**
 
 This reconciliation follows the Owner-approved **KRISTOU SCHOOL Master Execution Plan, revision 3**, saved as `KRISTOU_MASTER_EXECUTION_PLAN(1).txt`, SHA-256 `d0213cd47d3cbf94d749a7234a9ab29cc965448c0c39850f9d234978b053e3cd`, and the accepted local [requirements.md](../requirements.md), [structure.md](../structure.md) and [CANONICAL_MODEL.md](CANONICAL_MODEL.md) revisions DOC-D1/D2/D3.
 
@@ -459,3 +459,12 @@ Pickup owns one idempotent class/date reconciler. It derives queue eligibility f
 `CANCELLED` is a non-handoff state used only to remove a previously WAITING pupil from the live queue while retaining the cycle and audit reason. A later eligible correction may create a new active cycle for the same student/date. `PARENT_ARRIVED` and `RELEASED` are preserved by reconciliation. Release after an arrived policy revision is allowed only when current date, schedule availability, class/membership, attendance eligibility, collector verification, and staff authority still pass. `RELEASED` remains evidence of actual physical handoff only. Parent requesters and authorized release staff may revoke an eligible early-departure request.
 
 This decision does not authorize hosted application or deployment. Telegram auth/link/re-entry and `telegram-private-ops` remain protected and unchanged.
+
+
+## ADR-030 — Child-first parent and class-first staff Pickup read models
+
+**Status:** Accepted for the Owner-authorized R3 source packet (2026-11-29).
+
+Pickup exposes read-only day projections from canonical Family links, Academics membership, Attendance eligibility, Pickup schedule/overrides, verified collectors, early-departure requests and custody cycles. Parent reads are rooted in active verified links and retain zero-cycle children; staff reads are rooted in active-year classes authorized by server-side role/class checks and retain zero-cycle class summaries. The My Kids projection reuses the Pickup read model. Healthy empty states are explicit; malformed or failed transport remains an error.
+
+These projections do not add a mutation path or change authorization for arrivals/releases. Existing RPC policy and Telegram auth/link/private-gateway transport are unchanged.
