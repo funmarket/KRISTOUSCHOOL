@@ -428,3 +428,15 @@ constraint omitted G7 outbox actions, and the R2 test invoked the private
 reconciler directly instead of testing through authorized provisioning. These
 are corrected in the follow-up source commit; the full workflow must pass again
 before this PR is ready for review.
+
+The second GitHub run confirmed the schema and G7 action corrections, then found
+remaining integration issues: legacy pgTAP fixture writes retained a Parent JWT and
+triggered policy/attendance reconciliation; early-departure completion attempted
+to mutate a WAITING row already cancelled on approval; and the new test still had
+two direct calls to the private reconciler. The follow-up now scopes policy,
+timing and attendance triggers to their actual authorized actors, tests policy
+replacement through its existing RPC, tests attendance reconciliation through
+the mutation trigger, and creates a separate RELEASED history row after an
+approved departure's cancelled WAITING row is physically handed off. This
+preserves CANCELLED as a terminal non-handoff state. A third full CI run is
+required to verify these changes.

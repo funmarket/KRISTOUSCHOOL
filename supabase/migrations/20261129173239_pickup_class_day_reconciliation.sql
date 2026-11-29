@@ -153,6 +153,7 @@ returns trigger language plpgsql security definer set search_path=public,pg_temp
 declare v_date date:=(clock_timestamp() at time zone 'Africa/Tunis')::date; v_class uuid;
 begin
   if auth.uid() is null then return new; end if;
+  if not public.pickup_actor_is_app_admin() then return new; end if;
   if (tg_op='UPDATE' and old.active is not distinct from new.active and old.opens_at is not distinct from new.opens_at and old.closes_at is not distinct from new.closes_at) then return new; end if;
   if extract(dow from v_date)::smallint<>new.weekday or v_date<new.effective_from or (new.effective_until is not null and v_date>new.effective_until) then return new; end if;
   if new.class_id is not null then
@@ -170,7 +171,8 @@ for each row execute function public.pickup_reconcile_policy_change();
 create or replace function public.pickup_reconcile_timing_change()
 returns trigger language plpgsql security definer set search_path=public,pg_temp as $$
 begin
- if auth.uid() is not null and new.school_date=(clock_timestamp() at time zone 'Africa/Tunis')::date then
+ if auth.uid() is not null and public.pickup_actor_can_manage_class_timing(new.class_id)
+    and new.school_date=(clock_timestamp() at time zone 'Africa/Tunis')::date then
    perform public.reconcile_pickup_class_day(new.class_id,new.school_date);
  end if;
  return new;
@@ -192,6 +194,268 @@ for each row execute function public.pickup_reconcile_early_departure_change();
 revoke all on function public.pickup_reconcile_policy_change() from public,anon,authenticated;
 revoke all on function public.pickup_reconcile_timing_change() from public,anon,authenticated;
 revoke all on function public.pickup_reconcile_early_departure_change() from public,anon,authenticated;
+
+-- Complete an approved early departure without converting its CANCELLED regular cycle into a handoff.
+create or replace function public.complete_early_departure_release(
+  p_early_departure_id uuid,
+  p_collector_id uuid,
+  p_request_id uuid,
+  p_expected_version integer,
+  p_in_person_verified boolean,
+  p_handoff_notes text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_actor uuid := auth.uid();
+  v_actor_role public.app_role;
+  v_now timestamptz := clock_timestamp();
+  v_school_date date := (v_now at time zone 'Africa/Tunis')::date;
+  v_ed public.early_departure_requests%rowtype;
+  v_cycle public.pickup_cycles%rowtype;
+  v_prior_cycle_state text := null;
+  v_prior_cycle_version integer := null;
+  v_saved public.pickup_requests%rowtype;
+  v_handoff_notes text := nullif(btrim(coalesce(p_handoff_notes, '')), '');
+  v_payload jsonb;
+  v_digest_schema text;
+  v_hash text;
+  v_elig record;
+  v_register_id uuid;
+  v_membership_id uuid;
+  v_revoked boolean := false;
+  v_result jsonb;
+begin
+  if p_in_person_verified is distinct from true then
+    raise exception 'attestation_required' using errcode = 'P0001';
+  end if;
+  if p_early_departure_id is null then raise exception 'invalid_pickup_request' using errcode = 'P0001'; end if;
+
+  select * into v_ed from public.early_departure_requests where id = p_early_departure_id for update;
+  if not found then raise exception 'early_departure_not_found' using errcode = 'P0001'; end if;
+
+  -- Lock matching same-day cycle before profiles/attendance locks to match release_pupil lock ordering.
+  select * into v_cycle from public.pickup_cycles c
+   where c.student_id = v_ed.student_id and c.school_date = v_ed.school_date
+   for update;
+  if found then
+    v_prior_cycle_state := v_cycle.state;
+    v_prior_cycle_version := v_cycle.version;
+  end if;
+
+  if v_actor is null then raise exception 'actor_unauthenticated' using errcode = 'P0001'; end if;
+  if p_collector_id is null or p_request_id is null or p_expected_version is null or p_expected_version <= 0 then
+    raise exception 'invalid_pickup_request' using errcode = 'P0001';
+  end if;
+  if v_handoff_notes is not null and char_length(v_handoff_notes) > 500 then
+    raise exception 'invalid_pickup_request' using errcode = 'P0001';
+  end if;
+
+  v_payload := jsonb_build_object(
+    'action', 'COMPLETE',
+    'earlyDepartureId', p_early_departure_id,
+    'collectorId', p_collector_id,
+    'expectedVersion', p_expected_version,
+    'inPersonVerified', p_in_person_verified,
+    'handoffNotes', v_handoff_notes
+  );
+  select n.nspname into v_digest_schema from pg_extension e
+    join pg_namespace n on n.oid = e.extnamespace where e.extname = 'pgcrypto';
+  if v_digest_schema is null then raise exception 'pickup_crypto_unavailable' using errcode = 'P0001'; end if;
+  execute format('select encode(%I.digest($1, $2), ''hex'')', v_digest_schema)
+    into v_hash using convert_to(v_payload::text, 'UTF8'), 'sha256';
+
+  perform pg_advisory_xact_lock(hashtextextended('pickup-request:' || v_actor::text || ':' || p_request_id::text, 0));
+
+  -- Enforce live approval, role, and revocation status BEFORE idempotent replay lookup.
+  perform 1 from public.profiles p where p.id = v_actor and p.account_status = 'APPROVED' for share;
+  if not found then raise exception 'pickup_release_authority_required' using errcode = 'P0001'; end if;
+
+  select r.role into v_actor_role from public.role_assignments r
+   where r.user_id = v_actor and r.active
+     and r.role in ('APP_ADMIN'::public.app_role, 'MANAGER'::public.app_role,
+                    'ADMINISTRATIVE_PERSONNEL'::public.app_role)
+   order by case r.role when 'APP_ADMIN' then 1 when 'MANAGER' then 2 else 3 end
+   limit 1 for share;
+  if not found then raise exception 'pickup_release_authority_required' using errcode = 'P0001'; end if;
+
+  select rev.is_revoked into v_revoked from public.pickup_release_revocations rev
+   where rev.target_user_id = v_actor for share;
+  if coalesce(v_revoked, false) then raise exception 'pickup_release_authority_revoked' using errcode = 'P0001'; end if;
+
+  select * into v_saved from public.pickup_requests r
+   where r.actor_user_id = v_actor and r.request_id = p_request_id;
+  if found then
+    if v_saved.operation_type <> 'EARLY_DEPARTURE' or v_saved.payload_hash <> v_hash then
+      raise exception 'idempotency_conflict' using errcode = 'P0001';
+    end if;
+    return v_saved.result || jsonb_build_object('replayed', true);
+  end if;
+
+  if v_ed.status = 'COMPLETED' or (v_cycle.cycle_id is not null and v_cycle.state = 'RELEASED') then
+    v_result := jsonb_build_object(
+      'ok', false, 'code', 'already_released', 'earlyDepartureId', v_ed.id,
+      'cycleId', v_cycle.cycle_id, 'status', v_ed.status, 'version', v_ed.version,
+      'requestId', p_request_id, 'replayed', false
+    );
+    insert into public.pickup_requests(actor_user_id, request_id, operation_type, payload_hash, result)
+      values(v_actor, p_request_id, 'EARLY_DEPARTURE', v_hash, v_result);
+    return v_result;
+  elsif v_ed.status in ('REJECTED', 'CANCELLED') then
+    v_result := jsonb_build_object(
+      'ok', false, 'code', 'early_departure_terminal', 'earlyDepartureId', v_ed.id,
+      'status', v_ed.status, 'version', v_ed.version, 'requestId', p_request_id, 'replayed', false
+    );
+    insert into public.pickup_requests(actor_user_id, request_id, operation_type, payload_hash, result)
+      values(v_actor, p_request_id, 'EARLY_DEPARTURE', v_hash, v_result);
+    return v_result;
+  elsif v_ed.status = 'PENDING' then
+    v_result := jsonb_build_object(
+      'ok', false, 'code', 'early_departure_not_approved', 'earlyDepartureId', v_ed.id,
+      'status', v_ed.status, 'version', v_ed.version, 'requestId', p_request_id, 'replayed', false
+    );
+    insert into public.pickup_requests(actor_user_id, request_id, operation_type, payload_hash, result)
+      values(v_actor, p_request_id, 'EARLY_DEPARTURE', v_hash, v_result);
+    return v_result;
+  elsif v_ed.version <> p_expected_version then
+    v_result := jsonb_build_object(
+      'ok', false, 'code', 'version_conflict', 'earlyDepartureId', v_ed.id,
+      'status', v_ed.status, 'version', v_ed.version, 'requestId', p_request_id, 'replayed', false
+    );
+    insert into public.pickup_requests(actor_user_id, request_id, operation_type, payload_hash, result)
+      values(v_actor, p_request_id, 'EARLY_DEPARTURE', v_hash, v_result);
+    return v_result;
+  end if;
+
+  if v_ed.school_date is distinct from v_school_date then
+    raise exception 'cycle_date_mismatch' using errcode = 'P0001';
+  end if;
+
+  if p_collector_id is distinct from v_ed.collector_id then
+    raise exception 'collector_invalid' using errcode = 'P0001';
+  end if;
+  perform 1 from public.authorized_pickup_persons person
+   where person.id = p_collector_id and person.student_id = v_ed.student_id
+     and person.verified_by is not null and person.verified_at is not null
+     and person.valid_from <= v_school_date and person.valid_until >= v_school_date
+     and person.revoked_at is null
+   for share;
+  if not found then
+    raise exception 'collector_invalid' using errcode = 'P0001';
+  end if;
+
+  select * into v_elig from public.get_pickup_student_eligibility(v_ed.student_id, v_ed.school_date);
+  if not coalesce(v_elig.eligible, false)
+     or v_elig.membership_id is distinct from v_ed.membership_id then
+    raise exception 'attendance_ineligible' using errcode = 'P0001';
+  end if;
+  v_register_id := v_elig.register_id;
+  v_membership_id := v_elig.membership_id;
+
+  if exists (
+    select 1 from public.school_calendar_events e
+     where e.category in ('CLOSURE', 'HOLIDAY') and e.status = 'SCHEDULED'
+       and v_school_date between e.start_date and e.end_date
+       and (
+         e.audience_mode = 'WHOLE_SCHOOL'
+         or exists (
+           select 1 from public.school_calendar_event_targets t
+            where t.event_id = e.id and t.class_id = v_elig.class_id
+         )
+       )
+  ) then
+    raise exception 'schedule_unavailable' using errcode = 'P0001';
+  end if;
+
+  perform 1 from public.attendance_registers ar
+   where ar.id = v_register_id and ar.status = 'SUBMITTED'
+   for share;
+  if not found then raise exception 'attendance_ineligible' using errcode = 'P0001'; end if;
+
+  perform 1 from public.attendance_entries ae
+   where ae.register_id = v_register_id and ae.student_id = v_ed.student_id
+     and ae.membership_id = v_membership_id and ae.mark in ('PRESENT', 'LATE')
+   for share;
+  if not found then raise exception 'attendance_ineligible' using errcode = 'P0001'; end if;
+
+  select * into v_elig from public.get_pickup_student_eligibility(v_ed.student_id, v_ed.school_date);
+  if not coalesce(v_elig.eligible, false)
+     or v_elig.membership_id is distinct from v_ed.membership_id
+     or v_elig.register_id is distinct from v_register_id
+     or v_elig.attendance_mark not in ('PRESENT', 'LATE') then
+    raise exception 'attendance_ineligible' using errcode = 'P0001';
+  end if;
+
+  -- An approved departure cancels a still-WAITING regular cycle. Preserve that history and
+  -- create a separate RELEASED cycle only after the physical handoff is confirmed here.
+  if v_cycle.cycle_id is not null and v_cycle.state = 'CANCELLED' then
+    v_prior_cycle_state := null;
+    v_prior_cycle_version := null;
+    insert into public.pickup_cycles(
+      cycle_id,student_id,school_date,class_id,academic_year_id,membership_id,
+      dismissal_policy_id,policy_revision,state,version,collector_id,release_at,release_actor_user_id
+    ) values (
+      gen_random_uuid(),v_cycle.student_id,v_cycle.school_date,v_cycle.class_id,v_cycle.academic_year_id,
+      v_cycle.membership_id,v_cycle.dismissal_policy_id,v_cycle.policy_revision,'RELEASED',1,
+      p_collector_id,v_now,v_actor
+    ) returning * into v_cycle;
+  elsif v_cycle.cycle_id is not null then
+    update public.pickup_cycles
+       set state = 'RELEASED',
+           version = version + 1,
+           collector_id = coalesce(v_cycle.collector_id, p_collector_id),
+           release_at = v_now,
+           release_actor_user_id = v_actor
+     where cycle_id = v_cycle.cycle_id
+     returning * into v_cycle;
+  end if;
+
+  update public.early_departure_requests
+     set status = 'COMPLETED',
+         cycle_id = case when v_cycle.cycle_id is not null then v_cycle.cycle_id else v_ed.cycle_id end,
+         completed_at = v_now,
+         released_by_user_id = v_actor,
+         handoff_notes = v_handoff_notes,
+         version = version + 1
+   where id = p_early_departure_id
+   returning * into v_ed;
+
+  v_result := jsonb_build_object(
+    'ok', true,
+    'code', 'early_departure_completed',
+    'earlyDepartureId', v_ed.id,
+    'studentId', v_ed.student_id,
+    'cycleId', v_cycle.cycle_id,
+    'schoolDate', v_ed.school_date,
+    'status', v_ed.status,
+    'version', v_ed.version,
+    'cycleState', v_cycle.state,
+    'cycleVersion', v_cycle.version,
+    'requestId', p_request_id,
+    'occurredAt', v_now,
+    'replayed', false
+  );
+  insert into public.pickup_requests(actor_user_id, request_id, operation_type, payload_hash, result)
+    values(v_actor, p_request_id, 'EARLY_DEPARTURE', v_hash, v_result);
+  insert into public.pickup_events(
+    actor_user_id, actor_role, student_id, cycle_id, class_id, action,
+    prior_state, new_state, prior_version, new_version, collector_id, request_id, reason, occurred_at
+  ) values (
+    v_actor, v_actor_role, v_ed.student_id, v_cycle.cycle_id, v_elig.class_id,
+    'EARLY_DEPARTURE_COMPLETED', v_prior_cycle_state, v_cycle.state, v_prior_cycle_version, v_cycle.version,
+    p_collector_id, p_request_id, v_handoff_notes, v_now
+  );
+  insert into public.notification_outbox(event_type, source_id, payload, created_at)
+    values('pickup.early_departure_completed', v_ed.id, jsonb_build_object(
+      'earlyDepartureId', v_ed.id, 'studentId', v_ed.student_id, 'classId', v_elig.class_id,
+      'cycleId', v_cycle.cycle_id, 'requestId', p_request_id
+    ), v_now);
+  return v_result;
+end;
+$$;
 
 -- Only show active custody and completed handoffs on live boards; cancelled history remains auditable.
 create or replace function public.release_pupil(
@@ -575,7 +839,8 @@ revoke all on function public.pickup_feed_attendance_register(uuid) from public,
 create or replace function public.pickup_reconcile_attendance_register()
 returns trigger language plpgsql security definer set search_path=public,pg_temp as $$
 begin
- if new.status='SUBMITTED' and (old.status is distinct from new.status or old.version is distinct from new.version) then
+ if auth.uid() is not null and public.attendance_can_staff_class(new.class_id,new.teacher_user_id)
+    and new.status='SUBMITTED' and (old.status is distinct from new.status or old.version is distinct from new.version) then
    perform public.reconcile_pickup_class_day(new.class_id,new.school_date);
  end if;
  return new;

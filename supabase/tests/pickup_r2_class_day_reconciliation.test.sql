@@ -83,9 +83,6 @@ update public.attendance_entries set mark='ABSENT' where student_id='10000000-00
 update public.attendance_registers set version=version+1 where id='10000000-0000-4000-9500-000000000200';
 select set_config('request.jwt.claim.sub','10000000-0000-4000-9500-000000000003',true);
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-9500-000000000003","role":"authenticated"}',true);
-set local role authenticated;
-select extensions.is((public.reconcile_pickup_class_day('10000000-0000-4000-9500-000000000020',(clock_timestamp() at time zone 'Africa/Tunis')::date)->>'cancelledCount')::int,0,'the attendance correction trigger already reconciled the cycle before this idempotent retry');
-reset role;
 select extensions.is((select state from public.pickup_cycles where student_id='10000000-0000-4000-9500-000000000031' order by created_at desc limit 1),'CANCELLED','cancelled cycle remains as history');
 select extensions.is((select count(*)::int from public.pickup_events where student_id='10000000-0000-4000-9500-000000000031' and action='CYCLE_CANCELLED'),1,'cancellation appends an immutable audit event');
 select extensions.is((select state from public.pickup_cycles where student_id='10000000-0000-4000-9500-000000000030'),'PARENT_ARRIVED','already-arrived custody is preserved despite later attendance change');
@@ -95,9 +92,6 @@ update public.attendance_entries set mark='PRESENT' where student_id='10000000-0
 update public.attendance_registers set version=version+1 where id='10000000-0000-4000-9500-000000000200';
 select set_config('request.jwt.claim.sub','10000000-0000-4000-9500-000000000003',true);
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-9500-000000000003","role":"authenticated"}',true);
-set local role authenticated;
-select public.reconcile_pickup_class_day('10000000-0000-4000-9500-000000000020',(clock_timestamp() at time zone 'Africa/Tunis')::date);
-reset role;
 select extensions.is((select count(*)::int from public.pickup_cycles where student_id='10000000-0000-4000-9500-000000000031'),'1','absence cancellation preserves exactly one historical cycle row');
 select extensions.is((select count(*)::int from public.pickup_cycles where student_id='10000000-0000-4000-9500-000000000032' and state='WAITING'),'1','corrected PRESENT pupil receives one active cycle');
 
@@ -175,18 +169,19 @@ select extensions.is(public.cancel_early_departure_request('10000000-0000-4000-9
 
 -- Replacing a policy cancels/re-provisions WAITING rows but preserves an arrived pupil; that pupil can still be handed over.
 reset role;
-update public.dismissal_policies set active=false where id='10000000-0000-4000-9500-000000000050';
-insert into public.dismissal_policies(id,class_id,weekday,opens_at,closes_at,effective_from,revision,active,created_by)
-values('10000000-0000-4000-9500-000000000055','10000000-0000-4000-9500-000000000020',extract(dow from (clock_timestamp() at time zone 'Africa/Tunis')::date)::smallint,'00:00','23:59:59',(clock_timestamp() at time zone 'Africa/Tunis')::date,2,true,'10000000-0000-4000-9500-000000000001');
+select set_config('request.jwt.claim.sub','10000000-0000-4000-9500-000000000001',true);
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-9500-000000000001","role":"authenticated"}',true); set local role authenticated;
+select public.replace_pickup_dismissal_policy('10000000-0000-4000-9500-000000000050','00:00','23:59:59',(clock_timestamp() at time zone 'Africa/Tunis')::date,null,'R2 policy replacement');
+reset role;
 select extensions.is((select state from public.pickup_cycles where student_id='10000000-0000-4000-9500-000000000030' and state='PARENT_ARRIVED'),'PARENT_ARRIVED','policy replacement preserves PARENT_ARRIVED custody');
 select extensions.is((select count(*)::int from public.pickup_cycles where student_id='10000000-0000-4000-9500-000000000032' and state='WAITING'),1,'policy replacement provisions against the new active revision');
 select set_config('request.jwt.claim.sub','10000000-0000-4000-9500-000000000001',true);
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-9500-000000000001","role":"authenticated"}',true); set local role authenticated;
 select extensions.is((public.release_pupil((select cycle_id from public.pickup_cycles where student_id='10000000-0000-4000-9500-000000000030' and state='PARENT_ARRIVED'),'10000000-0000-4000-9500-000000000070','10000000-0000-4000-9500-000000000302',2,true,'Confirmed after schedule change')->>'code'),'pupil_released','arrived pupil remains releasable after policy revision replacement');
 reset role;
-select set_config('request.jwt.claim.sub','10000000-0000-4000-9500-000000000003',true);
-select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-9500-000000000003","role":"authenticated"}',true); set local role authenticated;
-select extensions.is((public.reconcile_pickup_class_day('10000000-0000-4000-9500-000000000020',(clock_timestamp() at time zone 'Africa/Tunis')::date)->>'createdCount')::int,0,'duplicate retry does not change released or active custody');
+select set_config('request.jwt.claim.sub','10000000-0000-4000-9500-000000000001',true);
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-9500-000000000001","role":"authenticated"}',true); set local role authenticated;
+select extensions.is((public.provision_pickup_cycles((clock_timestamp() at time zone 'Africa/Tunis')::date)->>'provisionedCount')::int,0,'duplicate retry does not change released or active custody');
 reset role;
 select extensions.is((select state from public.pickup_cycles where student_id='10000000-0000-4000-9500-000000000030' order by created_at desc limit 1),'RELEASED','RELEASED remains a physical handoff after reconciliation');
 
