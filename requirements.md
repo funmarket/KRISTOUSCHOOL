@@ -853,6 +853,18 @@ The application must never blur `PARENT_ARRIVED` with `RELEASED`.
 
 Pickup/dismissal windows are school-controlled per class/schedule.
 
+Weekly policy authority is server-enforced: APP_ADMIN manages schoolwide defaults
+and class policies. An approved Teacher may list schoolwide defaults read-only and
+may create or replace weekly policies only for an active class where that Teacher
+has an active homeroom assignment. A non-homeroom assignment does not grant policy
+authority. Broader Manager/office Pickup or class-board capabilities do not imply
+weekly policy write access unless a separate documented capability is adopted.
+Same-day class window adjustments retain the existing APP_ADMIN, authorized office,
+and delegated Manager rules; a Teacher must be the active homeroom teacher for the
+class. Policy create/replace and same-day changes reconcile the affected active
+class/day through the canonical Pickup reconciler. Staff class summaries expose the
+base and effective Tunis window even when no pickup cycle exists.
+
 Time authority:
 
 ```text

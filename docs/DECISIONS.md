@@ -468,3 +468,18 @@ This decision does not authorize hosted application or deployment. Telegram auth
 Pickup exposes read-only day projections from canonical Family links, Academics membership, Attendance eligibility, Pickup schedule/overrides, verified collectors, early-departure requests and custody cycles. Parent reads are rooted in active verified links and retain zero-cycle children; staff reads are rooted in active-year classes authorized by server-side role/class checks and retain zero-cycle class summaries. The My Kids projection reuses the Pickup read model. Healthy empty states are explicit; malformed or failed transport remains an error.
 
 These projections do not add a mutation path or change authorization for arrivals/releases. Existing RPC policy and Telegram auth/link/private-gateway transport are unchanged.
+
+## ADR-031 — Homeroom weekly schedule authority and board windows
+
+**Status:** Accepted for the explicitly authorized R4 source packet (2026-11-29).
+
+`APP_ADMIN` retains schoolwide and class weekly-policy management. An approved Teacher
+with an active homeroom assignment may manage only that active class's weekly policy;
+schoolwide defaults are visible read-only. Manager and Administrative Personnel weekly
+write authority is not inferred from other Pickup/board capabilities. Same-day timing
+continues to follow its existing APP_ADMIN, office, and delegated Manager rules, with
+Teachers restricted to their own homeroom class. Schedule writes and timing changes
+reconcile the current Tunis class/day through R2. The class-first staff board remains
+authoritative for effective base/override windows and weekly-management availability,
+including classes with no custody-cycle rows. Telegram gateway and identity boundaries
+remain unchanged.

@@ -36,6 +36,10 @@ export interface PickupStaffClassDay {
   scheduleState: 'AVAILABLE' | 'NO_SCHEDULE';
   opensAt: string | null;
   closesAt: string | null;
+  baseOpensAt: string | null;
+  baseClosesAt: string | null;
+  hasTimingOverride: boolean;
+  canManageWeeklySchedule: boolean;
   timezone: 'Africa/Tunis';
   boardState: PickupStaffBoardState;
   attendanceSubmitted: boolean;

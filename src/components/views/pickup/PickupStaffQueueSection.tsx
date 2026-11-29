@@ -22,6 +22,7 @@ import { HOMEPAGE_COMMON_TEXT, pickText } from '../../../i18n/homepages.ts';
 import { PickupChildAvatar } from './PickupChildAvatar.tsx';
 import { PickupAdminControlsPanel } from './PickupAdminControlsPanel.tsx';
 import { PickupClassDaySummaries } from './PickupClassDaySummaries.tsx';
+import { PickupTeacherWeeklyScheduleCard } from './PickupTeacherWeeklyScheduleCard.tsx';
 import type { PickupStaffClassDay } from '../../../lib/domains/pickupTypes.ts';
 import {
   formatTunisPickupTime,
@@ -125,6 +126,8 @@ export const PickupStaffQueueSection: React.FC<PickupStaffQueueSectionProps> = (
   return (
     <div className="space-y-4" data-testid="pickup-staff-section">
       <PickupClassDaySummaries items={classDaySummaries} language={language} />
+      {currentRole === 'TEACHER' && <PickupTeacherWeeklyScheduleCard language={language}
+        summaries={classDaySummaries} onSaved={() => onRefresh(selectedClassId || null)} />}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-bold text-sm text-gray-900 dark:text-white">{t('pickupBoard')}</h3>
         <div className="flex flex-wrap items-center gap-2">
@@ -171,7 +174,7 @@ export const PickupStaffQueueSection: React.FC<PickupStaffQueueSectionProps> = (
       )}
 
       <PickupAdminControlsPanel
-        currentUserId={currentUserId} currentRole={currentRole} pickupAvailability={pickupAvailability} t={t}
+        currentUserId={currentUserId} language={language} currentRole={currentRole} pickupAvailability={pickupAvailability} t={t}
         isProvisioningPickup={isProvisioningPickup} isUpdatingReleaseAuthority={isUpdatingReleaseAuthority}
         pickupAdminNotice={pickupAdminNotice} pickupOutboxSummary={pickupOutboxSummary}
         isLoadingPickupOutbox={isLoadingPickupOutbox} isRetryingPickupOutbox={isRetryingPickupOutbox}
