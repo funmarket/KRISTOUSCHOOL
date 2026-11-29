@@ -200,8 +200,12 @@ select extensions.is((public.parent_arrived(current_setting('test.r3_arrived_cyc
 reset role;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-9500-000000000003',true);
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-9500-000000000003","role":"authenticated"}',true); set local role authenticated;
-update public.attendance_entries set mark='ABSENT' where student_id='10000000-0000-4000-9500-000000000036';
-update public.attendance_registers set version=version+1 where id='10000000-0000-4000-9500-000000000201';
+select extensions.is((public.save_attendance_register(
+  '10000000-0000-4000-9500-000000000023',(clock_timestamp() at time zone 'Africa/Tunis')::date,1,
+  public.get_attendance_register('10000000-0000-4000-9500-000000000023',(clock_timestamp() at time zone 'Africa/Tunis')::date,'10000000-0000-4000-9500-000000000003')->>'rosterFingerprint',
+  '10000000-0000-4000-9500-000000000391',
+  '[{"studentId":"10000000-0000-4000-9500-000000000036","mark":"ABSENT"}]'::jsonb,
+  true,'R3 attendance correction','10000000-0000-4000-9500-000000000003')->>'version'),'2','teacher correction uses the authoritative attendance RPC');
 reset role;
 
 -- R3 read models: verified links and authorized classes remain visible without cycles.
