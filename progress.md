@@ -469,8 +469,7 @@ passed 3/3; `git diff --check` passed. The required `npm run db:reset && npm run
 db:test` could not proceed because `supabase start` is not running
 (`ResetLocalDbNotRunningError` in `.evidence/logs/20261129T194313Z_pickup-db-suite.log`).
 Migration replay, pgTAP, and generated-type parity therefore remain unverified
-locally and must be validated by the isolated GitHub workflow. No hosted
-database or Edge Function was changed.
+locally. No hosted database or Edge Function was changed.
 
 The first PR #57 workflow run confirmed successful isolated migration replay,
 TypeScript generation, type upload, lint, application tests and build, then
@@ -480,5 +479,13 @@ The follow-up removes an unnecessary public schedule helper, keeps the existing
 `pickup_resolve_schedule` authority, separates class summaries from cycle
 assertions, moves fixture lookup before the authenticated role switch, and
 preserves the existing early-departure handoff detail fields. These corrections
-are committed for a fresh full workflow run; database/pgTAP acceptance remains
-pending that run.
+are committed for the final full workflow run.
+
+The final PR #57 workflow passed on source commit
+`19261d005be1912545ba0fb08f074c55c522c499` (run 87): isolated Supabase
+startup and complete migration replay, TypeScript generation and exact
+committed-type parity, all 20 pgTAP files (864 assertions), two-session Pickup
+concurrency, application and Telegram gateway tests, typecheck and production
+build. Local `npm run lint`, `npm test` (321/321), `npm run build`, and ARCH-08
+(4/4) also passed. PR #57 is open and unmerged; hosted Supabase and Edge
+Functions remain unchanged.
