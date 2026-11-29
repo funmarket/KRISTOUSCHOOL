@@ -49,6 +49,10 @@ export function mapStaffClassDay(raw: Record<string, unknown>): PickupStaffClass
     scheduleState: model.scheduleState as PickupStaffClassDay['scheduleState'],
     opensAt: typeof model.opensAt === 'string' ? model.opensAt : null,
     closesAt: typeof model.closesAt === 'string' ? model.closesAt : null,
+    baseOpensAt: typeof model.baseOpensAt === 'string' ? model.baseOpensAt : null,
+    baseClosesAt: typeof model.baseClosesAt === 'string' ? model.baseClosesAt : null,
+    hasTimingOverride: model.hasTimingOverride === true,
+    canManageWeeklySchedule: model.canManageWeeklySchedule === true,
     timezone: 'Africa/Tunis', boardState: model.boardState as PickupStaffClassDay['boardState'],
     attendanceSubmitted: model.attendanceSubmitted, activeCycleCount: model.activeCycleCount, releasedCount: model.releasedCount,
   };

@@ -9,6 +9,9 @@
 -- by Pickup/My Kids read-model tests below the catalog gate.
 -- Later feature-stage objects are excluded explicitly so this regression gate
 -- remains meaningful. R3 replaces the My Kids projection and checks it directly.
+-- R4 replaces existing Pickup policy, timing-authority, reconciliation-trigger and
+-- class-first read-model routine bodies without changing SQL signatures or grants;
+-- their authority and zero-cycle fields are covered by the R4 pgTAP suite.
 
 -- P1 normalizes only its exact private feed call out of the Attendance source
 -- fingerprint. Every other byte (after whitespace normalization), signature and grant

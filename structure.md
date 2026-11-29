@@ -1524,3 +1524,16 @@ clock dependency always uses clock_timestamp in production and has no client EXE
 
 Attendance retains its nine-argument save_attendance_register contract and all existing
 register authorization/version/correction behavior. Attendance submission and corrections trigger the private Pickup-owned `reconcile_pickup_class_day` owner. Policy create/replace, timing adjust/reset, early-departure status transitions and `provision_pickup_cycles` use that same reconciler. It reads submitted homeroom attendance and current schedule/eligibility, serializes the class/date, preserves cycle history with CANCELLED for an ineligible WAITING pupil, and never rewrites PARENT_ARRIVED or RELEASED. A policy revision replacement does not prevent an already-arrived pupil from completing a verified handoff when current class, membership, attendance and collector checks pass. Parent requesters and authorized release staff may revoke an early-departure request. Telegram auth/link/gateway and UI ownership are unchanged; hosted deployment remains out of scope.
+
+### R4 ownership — weekly schedule authority and staff visibility
+
+Pickup remains the sole owner of weekly dismissal policies. APP_ADMIN may manage
+schoolwide and class schedules; an approved active homeroom Teacher may manage only
+their active assigned class and reads schoolwide defaults without edit controls.
+Manager/office weekly write rights are not inferred from unrelated role capabilities.
+Same-day timing continues under its existing authority rules, with Teachers limited
+to homeroom classes. The class-first read model supplies base and effective windows,
+override state and schedule-control eligibility for zero-cycle class summaries. Policy
+mutations and timing changes invoke the existing class/day reconciler. The Pickup view
+uses the existing Pickup domain adapter; no Telegram transport action or auth boundary
+is added or changed.

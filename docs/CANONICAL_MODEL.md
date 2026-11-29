@@ -978,3 +978,16 @@ Pickup checks effective membership, academic year, class, register, attendance m
 closure/schedule availability and completed early departures. Untargeted conflict
 handling covers both custody uniqueness constraints. No attendance correction deletes
 or rewrites an existing cycle; current attendance remains part of release eligibility.
+
+## R4 — Weekly schedule authority and class-board visibility
+
+`APP_ADMIN` manages schoolwide default policies and class policies. An approved Teacher
+may read schoolwide defaults and may create/replace weekly policies only for an active,
+non-archived class in the active academic year where the Teacher has an active homeroom
+assignment. Ordinary class assignment is insufficient. No weekly schedule permission
+is inferred from Manager or Administrative Personnel board access; same-day timing
+authority remains the separately documented APP_ADMIN/office/delegated Manager rule,
+with Teachers restricted to their own active homeroom class. Policy mutations and
+same-day changes invoke the R2 class/day reconciler for affected active classes today.
+The staff class summary reports base and effective windows, whether a same-day override
+is active, and a server-derived weekly-management flag even when the queue has no cycles.
