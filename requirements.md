@@ -1,9 +1,9 @@
 # KRISTOU SCHOOL — REQUIREMENTS
 
 Status: **PRIMARY PRODUCT ACCEPTANCE CONTRACT**
-Revision: **2026-11-14 — DOC-D1**, reconciled with the Owner-approved **KRISTOU SCHOOL Master Execution Plan, revision 3**, saved as `KRISTOU_MASTER_EXECUTION_PLAN(1).txt`, SHA-256 `d0213cd47d3cbf94d749a7234a9ab29cc965448c0c39850f9d234978b053e3cd`.
+Revision: **2026-11-29 — R2 canonical class/day reconciliation**, reconciled with the Owner-approved **KRISTOU SCHOOL Master Execution Plan, revision 3**, saved as `KRISTOU_MASTER_EXECUTION_PLAN(1).txt`, SHA-256 `d0213cd47d3cbf94d749a7234a9ab29cc965448c0c39850f9d234978b053e3cd`.
 
-This is a documentation deliverable, not implementation, activation, certification or a claim of GitHub publication. Backend work remains paused. Other authorities are reconciled **one at a time**; older exclusions/auth proposals do not override these newer Owner decisions. The master owns order/dependencies; this file owns behavior. Neither authorizes implementation. Sections 1–49 retain their subject identities; sections 50–61 add accepted scope and traceability. Historical reports remain dated evidence, not active policy.
+This file is the product behavior contract, not a progress ledger. The 2026-11-29 R1/R2 source packet authorizes only its bounded implementation and does not activate hosted Pickup or authorize deployment. Historical documentation-pause text is dated context, not a current prohibition. The master owns order/dependencies; this file owns behavior.
 
 This file defines what KRISTOU SCHOOL must do. It is a behavior/acceptance contract, not a progress ledger, implementation queue, migration plan, or architecture document.
 
@@ -872,7 +872,12 @@ Initial production states:
 WAITING
   -> PARENT_ARRIVED
   -> RELEASED
+
+WAITING
+  -> CANCELLED (ineligible before arrival; never a physical handoff)
 ```
+
+`CANCELLED` preserves the cycle and audit history when a waiting pupil becomes ineligible. A later eligible correction may create a new waiting cycle for that student/date. A cancelled cycle is excluded from the live queue. `RELEASED` remains reserved for a staff-confirmed physical handoff.
 
 Optional separately designed states/flags may include:
 
@@ -1498,7 +1503,15 @@ All eight additions are covered. Student private DMs/multi-school tenancy/tuitio
 
 Next proposed document: `structure.md` (DOC-D2), **only upon explicit instruction**. No automatic other-document update, PR #15 merge or backend resumption.
 
-### P1-DB — same-day class Pickup window adjustment (2026-11-28)
+#
+
+### R2 — canonical class/day Pickup reconciliation (2026-11-29)
+
+Pickup owns one serialized, idempotent class/date reconciler. Only pupils in a submitted homeroom register marked PRESENT or LATE, with a current applicable schedule and unambiguous active membership, enter the active queue. ABSENT, EXCUSED, unmarked, and APPROVED/COMPLETED early-departure pupils do not enter it. Reconciliation runs on attendance submission/correction, policy creation/replacement, same-day timing adjustment/reset, early-departure approval/rejection/revocation/completion, and explicit provisioning; all paths use the same Pickup owner.
+
+A WAITING row that becomes ineligible transitions to history-preserving CANCELLED with reason and actor/time evidence. PARENT_ARRIVED and RELEASED rows are never rewritten by reconciliation. An arrived pupil remains eligible for staff handoff after policy revision replacement when the current day, membership/class, attendance, and verified collector checks still pass. Parent requesters and authorized release staff may revoke their eligible early-departure request; only authorized school staff may confirm a physical handoff.
+
+## P1-DB — same-day class Pickup window adjustment (2026-11-28)
 
 Approved school actors may extend today's class Pickup arrival window by 15 or 60
 minutes, or Reset to the base dismissal schedule. Dates, fresh post-wait time and

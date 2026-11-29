@@ -18,6 +18,7 @@ export function getPickupBadgeMeta(
     WAITING: { key: 'waiting', cls: 'bg-blue-50 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300' },
     PARENT_ARRIVED: { key: 'parentArrived', cls: 'bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300' },
     RELEASED: { key: 'released', cls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300' },
+    CANCELLED: { key: 'pickupStateIneligible', cls: 'bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-300' },
     PENDING_RETRY: { key: 'pickupStatePendingRetry', cls: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300' },
     CONFLICT: { key: 'pickupStateConflict', cls: 'bg-orange-100 text-orange-900 dark:bg-orange-950/60 dark:text-orange-300' },
     DENIED: { key: 'pickupStateDenied', cls: 'bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-300' },

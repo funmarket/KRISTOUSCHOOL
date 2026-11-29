@@ -2074,6 +2074,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"cancel_early_departure_request":
+{ Args: { "p_early_departure_id": string,"p_expected_version": number,"p_reason": string,"p_request_id": string }; Returns: Json
+                           },
 "claim_pickup_outbox_batch":
 { Args: { "p_limit"?: number }; Returns: Json
                            },

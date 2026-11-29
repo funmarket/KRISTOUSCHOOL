@@ -1,11 +1,17 @@
 # KRISTOU SCHOOL — LIVING BUILD PLAN
 
 Status: **ACTIVE BUILD DISCIPLINE**
-Revision: **2026-11-21 — ARCH-MASTER-01 execution and proof gates; DOC-D6 history retained**
+Revision: **2026-11-29 — Owner-authorized R1/R2 source implementation checkpoint; historical DOC-D6 retained**
 
 ## LIVE EXECUTION CHECKPOINT — 2026-11-21 / ARCH-MASTER-01
 
 **ACTIVE STATUS: this section supersedes the dated task-status and next-step language below, but preserves historical text unchanged.** It strengthens execution discipline only. It does not change product authority in requirements.md, domain/architecture authority in structure.md, database truth in CANONICAL_MODEL.md, or accepted decisions. The latest explicit Owner command is required for each mutation and each new ARCH packet.
+
+### Current Owner-authorized implementation checkpoint — 2026-11-29
+
+Owner authorized the exact source packet on `fix/r2-pickup-class-day-reconciliation`, branched from `origin/main` at `4dd27a898b3832d6e9e31771a345b52ed24aab85`: R1 no-session focus/visibility recovery and R2 canonical class/day Pickup reconciliation. This is an in-flight branch, not merged foundation truth. The Telegram auth/link/re-entry boundary and `telegram-private-ops` source are protected and excluded. No hosted Supabase mutation or deployment is included. Local PostgreSQL/pgTAP and final application checks must be recorded from actual run logs before this packet can be called complete.
+
+This exact Owner authorization supersedes the historical DOC-D6 implementation pause and next-document wording below for this packet only. It does not authorize another packet, hosted activation or Telegram changes.
 
 ### Verified source checkpoint and evidence limitations
 
@@ -15,7 +21,7 @@ Revision: **2026-11-21 — ARCH-MASTER-01 execution and proof gates; DOC-D6 hist
 - **Historical procedural exception, permanently recorded:** Original ARCH-01 source changes and commit lacked contemporaneous Literal Command Executor preflight/begin/postcheck proof. Historical process compliance remains **NOT VERIFIED**; later tests or gatekeeper use cannot retroactively certify the original work. Do not suppress this exception.
 - Protected Students PR #33 remains OPEN / DRAFT at \`6dfa1aac7e5f740bd9240f950b33778451774fb6\`; do not edit, absorb, merge, close or silently rebase it.
 - **ARCH-02 is NOT STARTED / LOCKED**. No automatic advancement from ARCH-01 merger or passing tests. It requires a new exact Owner implementation authorization and fresh source/ownership inspection.
-- Older DOC-D6 "backend paused" and "next DOC-D7" wording and historical GOV queue below are dated checkpoints, not the current task. This update grants **no** Supabase mutation, production deployment, CI setting changes, auth/Telegram edits, or application-code changes.
+- Older DOC-D6 "backend paused" and "next DOC-D7" wording and historical GOV queue below are dated checkpoints, not the current task. That historical checkpoint granted no implementation scope. The later explicit Owner instruction authorizes only the R1/R2 branch work described above; it still excludes hosted mutation, production deployment, CI setting changes and protected Telegram auth/link/gateway changes.
 
 ### Sequential monolith decomposition packet contract
 
@@ -132,7 +138,7 @@ Identify each affected authority; edit only those actually authorized by the pac
 - execution discipline -> `AGENTS.md` / this file;
 - verified implementation evidence -> `progress.md`.
 
-During this documentation pause, reconcile **one explicitly authorized document at a time**. Preserve the master and all completed local edits byte-for-byte. Do not automatically update `progress.md`, AGENTS.md or another authority; keep task evidence outside git and report discrepancies for their assigned document packets. A later implementation packet must include its necessary authority updates in the actual approved scope. If a safe complete change requires an out-of-scope authority edit, stop that dependent operation and explain the required scope rather than expanding it silently.
+Update only documents required by the explicit task and affected authority contracts. For this R1/R2 packet, keep the master unchanged; update requirements, structure, canonical model, decisions, AGENTS.md, this plan and progress only where the implementation changes their contract or evidence. Keep `.evidence/` logs out of Git. Any hosted mutation/deployment remains a separate authorization.
 
 Do not create a second document competing with an existing authority.
 
@@ -178,13 +184,13 @@ Feature maturity is separate: planned → UI/contract source → compatible inst
 
 Keep existing accounts, approved Owner access, Telegram link and non-impersonating oversight (actual actor, banner and Return to My Home). Preserve the `09ffacf80daa4f546140053db441abb96c68ef8b` Telegram auth/link/challenge/re-entry/cache/session baseline. Later re-entry resolves the linked account without provisioning another account or issuing a Supabase Auth session; restored profile data is not direct RLS authority. Future private operations must verify current server identity/resource scope. The withdrawn Telegram lifecycle rewrite remains withdrawn; no protected-handler deployment during docs or GOV-01/AUTH-LOGIN-02.
 
-Keep Pickup backend-blocked until its own isolated/staging safety acceptance and explicit activation. Only authorized staff physically verifies and releases; a parent arrival, attendance mark, calendar event, timer, AI or notification cannot release. A durable committed transition with delayed delivery stays committed; show delivery uncertainty and safe readback rather than fake rollback or duplicate release.
+Keep hosted Pickup activation blocked until isolated/staging safety acceptance and explicit hosted activation authorization. Source implementation and local test work may proceed under an exact Owner-approved packet. Only authorized staff physically verifies and releases; a parent arrival, attendance mark, calendar event, timer, AI or notification cannot release. A durable committed transition with delayed delivery stays committed; show delivery uncertainty and safe readback rather than fake rollback or duplicate release.
 
 Record actual evidence in `progress.md` only when that file is authorized; during document packets preserve it and keep scoped evidence outside the repository. Stop on unexpected protected changes, wrong/stale target, unresolved overlap, missing prerequisite or failed relevant security acceptance. Do not guess school policy, weaken a test or change another domain to manufacture completion.
 
 ## 8. Current documentation checkpoint and continuation boundary — 2026-11-14
 
-**CURRENT_COMMAND at this dated checkpoint: DOC-D6 — reconcile docs/LIVING_BUILD_PLAN.md only. Backend implementation is PAUSED.** This section records the authorized scope; it is not a new feature queue or standing authorization for later actions.
+**Historical CURRENT_COMMAND at the 2026-11-14 checkpoint: DOC-D6 — reconcile docs/LIVING_BUILD_PLAN.md only.** The 2026-11-29 R1/R2 Owner packet supersedes this pause only for its listed source work; this history is not an active queue.
 
 - Completed before this packet: DOC-M0 master revision 3 and DOC-D1 requirements, DOC-D2 structure, DOC-D3 canonical model, DOC-D4 decisions, DOC-D5 AGENTS.md. Five repository edits are local/uncommitted/unpublished; preserve them and the master byte-for-byte. Their earlier next-task paragraphs are dated checkpoints, not conflicting current commands.
 - Fresh source checkpoint for DOC-D6: main `32067aa961620facffe4ff906c5598f68d27d6ff`; local `fix/gov01-source-database-parity@2dc828a66968246c76f325edfd603a4771c83555`; PR #15 open/draft/unmerged at `473d889c1b8e86bf71f88f66b67779f4c3502f8e`. Local HEAD and PR HEAD source trees match, but commit IDs differ and local document edits are additional. Recheck mutable state before later consequential actions.
@@ -192,7 +198,7 @@ Record actual evidence in `progress.md` only when that file is authorized; durin
 - Supabase/account/function/runtime state was not reverified by this document packet. Dated inventories and earlier test results retain their original environment and limits. Genuine ordinary RLS/concurrency acceptance, matching username-handler release and candidate-specific live governance verification remain unfinished; the Owner's manual login/oversight acceptance remains valid in its observed scope.
 - Backend resumption requires an explicit Owner instruction after document reconciliation. Use the master's GOV-C1 closeout and prerequisite gates; GOV-02/F1-G3 delegation follows GOV-01 acceptance. Do not reopen Telegram, restart completed auth work or expand the corrective PR into all accepted school features. Subsequent feature dependencies and decision gates remain in the master, not another checklist here.
 
-**Next proposed document: DOC-D7 — docs/SUPABASE_BACKEND_IMPLEMENTATION_PLAN.md only, upon explicit instruction. Do not start DOC-D7 automatically.** The master and other authorities are unchanged by DOC-D6; no code, SQL, accounts, configuration, commit, push, PR change/merge or deployment is included. Document review/checks do not implement or certify any planned connection.
+**Historical next proposal: DOC-D7 — docs/SUPABASE_BACKEND_IMPLEMENTATION_PLAN.md.** It is superseded by the explicit R1/R2 task for this branch only and does not authorize starting DOC-D7 or any unrelated work.
 
 ## 9. Superseded execution history
 

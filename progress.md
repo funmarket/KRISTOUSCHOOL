@@ -384,3 +384,39 @@ was blocked by the workspace proxy (HTTP CONNECT 403). No hosted Supabase mutati
 Edge Function deployment has occurred, so this preview still depends on the currently
 deployed gateway contract. No PR or live Telegram behavior has been verified. No next
 packet was started.
+
+## R1 no-session refresh and R2 class/day reconciliation (2026-11-29)
+
+Implementation candidate on `fix/r2-pickup-class-day-reconciliation`, branched
+from verified `origin/main` at `4dd27a898b3832d6e9e31771a345b52ed24aab85`.
+R1 focus/visibility refresh now retains a previously verified identity and
+hydrated school scope when `getSession()` transiently returns no session; explicit
+`SIGNED_OUT`, account changes and confirmed revocation remain clearing boundaries.
+Its regression covers retained user, children, classes and delayed-sync state, then
+confirms explicit sign-out clears them.
+
+R2 adds a private, class/date-advisory-locked Pickup reconciler driven by submitted
+homeroom attendance, active membership, current dismissal schedule and early-
+departure state. It provisions only eligible PRESENT/LATE pupils, retains cancelled
+WAITING history with actor/time/reason evidence, and preserves PARENT_ARRIVED and
+RELEASED custody. Attendance submission/correction, policy create/replacement,
+same-day timing adjustment/reset, early-departure state changes and manual
+provisioning converge on this reconciler. Cancellation of an early-departure
+request is allowed for its Parent requester or authorized release staff. Added
+pgTAP coverage includes eligibility, corrections, schedule ordering, timing
+adjust/reset, custody preservation, early departure and denial cases; the existing
+two-session runner now exercises reconciliation serialization.
+
+Source checks on this candidate: `npm run lint` exited 0;
+`npm test` passed 318/318; `npm run build` exited 0; standalone ARCH-08 passed
+4/4. The identity regression passed 7/7. Static SQL parsing accepted all 40
+migration statements, all 12 PL/pgSQL function bodies and all 120 pgTAP SQL
+statements. These do not substitute for a real database run.
+
+Local `supabase db reset` and PostgreSQL startup could not run: the pinned image
+failed to register because the Docker vfs reported `no space left on device`
+(`.evidence/logs/20261129T174825Z_r2-db-start-minimal.log`). Therefore local
+reset/pgTAP/type-generation/concurrency proof remains pending GitHub CI. This
+candidate does not modify hosted Supabase, deploy functions, change Telegram
+authentication/link/gateway sources, or claim production activation. PR creation
+is gated on successful CI against the pushed source.
