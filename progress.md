@@ -375,5 +375,12 @@ passed 18/18 (`.evidence/logs/20261129T114826Z_pickup-transport-regression-2.log
 `import.meta`, Vite native-loader, and bundle-size warnings remain. Telegram Pickup
 Realtime still uses its existing 12-second polling fallback because it has no Supabase
 Auth identity for a private Realtime subscription. The gateway's existing fresh-`initData`
-age limit remains unchanged. No hosted database mutation, Edge Function deployment,
-commit, push, PR, or live Telegram acceptance is claimed. No next packet was started.
+age limit remains unchanged. Source commit `c9ba374d922134f155798cdc867171a4638385a3`
+was pushed to `fix/telegram-pickup-transport-parity`; GitHub's Vercel status reports
+`Deployment has completed` and its preview comment check is successful. The branch
+preview alias is `https://kristouschool-git-fix-telegram-pickup-transport-parity-wise2030.vercel.app`.
+The connected Vercel API account does not expose this project, and direct HTTP verification
+was blocked by the workspace proxy (HTTP CONNECT 403). No hosted Supabase mutation or
+Edge Function deployment has occurred, so this preview still depends on the currently
+deployed gateway contract. No PR or live Telegram behavior has been verified. No next
+packet was started.
