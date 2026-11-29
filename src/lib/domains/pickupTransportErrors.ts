@@ -1,4 +1,4 @@
-import { getTelegramWebAppInitData } from '../telegram.ts';
+import { isTelegramWebAppRuntime } from '../telegram.ts';
 import type {
   EarlyDepartureCommandOutcome,
   PickupCommandOutcome,
@@ -11,7 +11,7 @@ export const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 export const VALID_STATES = new Set<PickupDurableState>(['WAITING', 'PARENT_ARRIVED', 'RELEASED']);
 
 export function isTelegramRuntime(): boolean {
-  return typeof window !== 'undefined' && Boolean(getTelegramWebAppInitData());
+  return isTelegramWebAppRuntime();
 }
 
 const KNOWN_PICKUP_ERROR_CODES = new Set([

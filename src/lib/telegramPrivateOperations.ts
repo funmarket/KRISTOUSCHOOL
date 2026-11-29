@@ -1,4 +1,4 @@
-import { getTelegramWebAppInitData } from './telegram.ts';
+import { getTelegramWebAppInitData, isTelegramWebAppRuntime } from './telegram.ts';
 import { supabase } from './supabase.ts';
 
 export type TelegramPrivateOperation =
@@ -37,7 +37,11 @@ export type TelegramPrivateOperation =
   | 'pickup.reviewEarly'
   | 'pickup.completeEarly'
   | 'pickup.outboxSummary'
-  | 'pickup.retryOutbox';
+  | 'pickup.retryOutbox'
+  | 'pickup.dismissalPolicies'
+  | 'pickup.activeClasses'
+  | 'pickup.createDismissalPolicy'
+  | 'pickup.replaceDismissalPolicy';
 
 export interface TelegramPrivateOperationResult<T = unknown> {
   handled: boolean;
@@ -99,6 +103,13 @@ const PRESERVED_REMOTE_ERROR_CODES = new Set([
   'responsible_teacher_unavailable',
   'attendance_unavailable',
   'eligibility_unavailable',
+  'dismissal_policy_authority_required',
+  'pickup_app_admin_required',
+  'invalid_dismissal_policy',
+  'dismissal_policy_overlaps_existing',
+  'dismissal_policy_class_unavailable',
+  'dismissal_policy_unavailable',
+  'active_academic_year_unavailable',
 ]);
 
 async function getRemoteError(error: any): Promise<Error> {
@@ -145,7 +156,7 @@ export async function invokeTelegramPrivateOperation<T = unknown>(
   params: Record<string, unknown> = {},
   clientOverride?: any,
 ): Promise<TelegramPrivateOperationResult<T>> {
-  if (typeof window === 'undefined' || !getTelegramWebAppInitData()) return { handled: false };
+  if (!isTelegramWebAppRuntime()) return { handled: false };
 
   const client = clientOverride ?? supabase;
   if (!client?.functions || typeof client.functions.invoke !== 'function') {

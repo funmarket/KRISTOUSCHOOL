@@ -55,3 +55,46 @@ test('active classes are scoped to the single active academic year', async () =>
   assert.deepEqual(await fetchActivePickupClasses(client),[{id:classId,name:'CP A'}]);
   assert.deepEqual(calls,[['from','academic_years'],['select','id'],['eq','is_active',true],['from','school_classes'],['select','id,name'],['eq','academic_year_id',id],['eq','is_archived',false],['order','name']]);
 });
+
+test('Telegram dismissal policy screen routes reads, classes, and writes through the verified gateway', async () => {
+  const calls = [];
+  const client = {
+    functions: { invoke: async (name, {body}) => {
+      calls.push({name,body});
+      const data = body.operation === 'pickup.dismissalPolicies' ? [row]
+        : body.operation === 'pickup.activeClasses' ? [{id:classId,name:'CP A'}]
+          : receipt;
+      return {data,error:null};
+    }},
+    rpc() { throw new Error('Telegram must not call PostgREST RPC directly'); },
+    from() { throw new Error('Telegram must not query PostgREST tables directly'); },
+  };
+  globalThis.window = {Telegram:{WebApp:{initData:'signed-init-data'}}};
+  try {
+    assert.deepEqual(await fetchPickupDismissalPolicies(false,client),[row]);
+    assert.deepEqual(await fetchActivePickupClasses(client),[{id:classId,name:'CP A'}]);
+    assert.deepEqual(await createPickupDismissalPolicy(input,client),receipt);
+    assert.deepEqual(await replacePickupDismissalPolicy(id,input,client),receipt);
+    assert.deepEqual(calls.map(({body})=>body.operation),[
+      'pickup.dismissalPolicies','pickup.activeClasses',
+      'pickup.createDismissalPolicy','pickup.replaceDismissalPolicy',
+    ]);
+    assert.ok(calls.every(({name,body})=>name==='telegram-private-ops' && body.initData==='signed-init-data'));
+  } finally {
+    delete globalThis.window;
+  }
+});
+
+test('Telegram runtime without initData fails closed instead of using direct PostgREST', async () => {
+  const client = {
+    functions: { invoke: async () => { throw new Error('gateway must not be called without initData'); } },
+    rpc() { throw new Error('Telegram must not fall back to direct PostgREST RPC'); },
+    from() { throw new Error('Telegram must not query PostgREST tables directly'); },
+  };
+  globalThis.window = {Telegram:{WebApp:{}}};
+  try {
+    await assert.rejects(fetchPickupDismissalPolicies(false,client), /actor_unauthenticated/);
+  } finally {
+    delete globalThis.window;
+  }
+});

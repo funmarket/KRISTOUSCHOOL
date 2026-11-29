@@ -25,6 +25,7 @@ type GatewayCode =
   | 'owner_only_operation'
   | 'target_not_found'
   | 'backend_unavailable'
+  | 'active_academic_year_unavailable'
   | 'operation_failed';
 
 class GatewayError extends Error {
@@ -81,7 +82,11 @@ type GatewayOperation =
   | 'pickup.reviewEarly'
   | 'pickup.completeEarly'
   | 'pickup.outboxSummary'
-  | 'pickup.retryOutbox';
+  | 'pickup.retryOutbox'
+  | 'pickup.dismissalPolicies'
+  | 'pickup.activeClasses'
+  | 'pickup.createDismissalPolicy'
+  | 'pickup.replaceDismissalPolicy';
 
 type RequestBody = {
   initData?: unknown;
@@ -266,6 +271,25 @@ function requirePickupReason(value: unknown): string {
     throw new GatewayError('invalid_request', 400);
   }
   return value.trim();
+}
+
+function pickupTimeSeconds(value: string): number | null {
+  const match = /^(?:([01]\d|2[0-3])):([0-5]\d)(?::([0-5]\d)(?:\.(\d{1,6}))?)?$/.exec(value);
+  if (!match) return null;
+  return Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3] ?? 0) +
+    Number(match[4] ? `0.${match[4]}` : 0);
+}
+
+function pickupDate(value: unknown, optional = false): string | null {
+  if (optional && (value === undefined || value === null || value === '')) return null;
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    throw new GatewayError('invalid_request', 400);
+  }
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) {
+    throw new GatewayError('invalid_request', 400);
+  }
+  return value;
 }
 
 function requireUuid(value: unknown): string {
@@ -641,6 +665,72 @@ async function executeOperation(
         select public.retry_failed_pickup_notifications(${requestId}::uuid) as data
       `).data;
     }
+    case 'pickup.dismissalPolicies': {
+      const includeExpired = params.includeExpired ?? false;
+      if (typeof includeExpired !== 'boolean') throw new GatewayError('invalid_request', 400);
+      return requireRow(await transaction`
+        select public.list_pickup_dismissal_policies(${includeExpired}::boolean) as data
+      `).data;
+    }
+    case 'pickup.activeClasses': {
+      const activeYears = await transaction`
+        select id::text as id
+          from public.academic_years
+         where is_active = true
+      `;
+      if (activeYears.length !== 1 || typeof activeYears[0]?.id !== 'string') {
+        throw new GatewayError('active_academic_year_unavailable', 422);
+      }
+      return requireRow(await transaction`
+        select coalesce(jsonb_agg(
+          jsonb_build_object('id', sc.id::text, 'name', sc.name) order by sc.name
+        ), '[]'::jsonb) as data
+          from public.school_classes sc
+         where sc.academic_year_id = ${activeYears[0].id}::uuid
+           and sc.is_archived = false
+      `).data;
+    }
+    case 'pickup.createDismissalPolicy': {
+      const classId = params.classId === null ? null : requireUuid(params.classId);
+      const weekday = integer(params.weekday, -1, 0);
+      const opensAt = requiredText(params.opensAt, 16);
+      const closesAt = requiredText(params.closesAt, 16);
+      const effectiveFrom = pickupDate(params.effectiveFrom);
+      const effectiveUntil = pickupDate(params.effectiveUntil, true);
+      const reason = requirePickupReason(params.reason);
+      const openSeconds = pickupTimeSeconds(opensAt);
+      const closeSeconds = pickupTimeSeconds(closesAt);
+      if (weekday < 0 || weekday > 6 || !effectiveFrom || openSeconds === null || closeSeconds === null || closeSeconds <= openSeconds ||
+          (effectiveUntil !== null && effectiveUntil < effectiveFrom)) {
+        throw new GatewayError('invalid_request', 400);
+      }
+      return requireRow(await transaction`
+        select public.create_pickup_dismissal_policy(
+          ${classId}::uuid, ${weekday}::smallint, ${opensAt}::time, ${closesAt}::time,
+          ${effectiveFrom}::date, ${effectiveUntil}::date, ${reason}::text
+        ) as data
+      `).data;
+    }
+    case 'pickup.replaceDismissalPolicy': {
+      const policyId = requireUuid(params.policyId);
+      const opensAt = requiredText(params.opensAt, 16);
+      const closesAt = requiredText(params.closesAt, 16);
+      const effectiveFrom = pickupDate(params.effectiveFrom);
+      const effectiveUntil = pickupDate(params.effectiveUntil, true);
+      const reason = requirePickupReason(params.reason);
+      const openSeconds = pickupTimeSeconds(opensAt);
+      const closeSeconds = pickupTimeSeconds(closesAt);
+      if (!effectiveFrom || openSeconds === null || closeSeconds === null || closeSeconds <= openSeconds ||
+          (effectiveUntil !== null && effectiveUntil < effectiveFrom)) {
+        throw new GatewayError('invalid_request', 400);
+      }
+      return requireRow(await transaction`
+        select public.replace_pickup_dismissal_policy(
+          ${policyId}::uuid, ${opensAt}::time, ${closesAt}::time,
+          ${effectiveFrom}::date, ${effectiveUntil}::date, ${reason}::text
+        ) as data
+      `).data;
+    }
     default:
       throw new GatewayError('invalid_request', 400);
   }
@@ -690,7 +780,8 @@ export async function handleTelegramPrivateOps(
       'pickup.board', 'pickup.arrive', 'pickup.receipt', 'pickup.release',
       'pickup.provision', 'pickup.openCycles', 'pickup.revokeRelease', 'pickup.reinstateRelease',
       'pickup.earlyDepartures', 'pickup.requestEarly', 'pickup.reviewEarly', 'pickup.completeEarly',
-      'pickup.outboxSummary', 'pickup.retryOutbox',
+      'pickup.outboxSummary', 'pickup.retryOutbox', 'pickup.dismissalPolicies', 'pickup.activeClasses',
+      'pickup.createDismissalPolicy', 'pickup.replaceDismissalPolicy',
     ]);
     if (!knownOperations.has(operation)) throw new GatewayError('invalid_request', 400);
     if (!dependencies.botToken) throw new GatewayError('backend_unavailable', 503);
@@ -739,6 +830,11 @@ export async function handleTelegramPrivateOps(
     if (message.includes('target_not_found')) return json({ error: 'target_not_found' }, 404, origin, allowedOrigin);
     if (message==='actor_unauthenticated') return json({error:message},401,origin,allowedOrigin);
     if (message==='insufficient_authority' || message==='actor_not_approved') return json({error:message},403,origin,allowedOrigin);
+    if (message==='dismissal_policy_authority_required' || message==='pickup_app_admin_required') return json({error:message},403,origin,allowedOrigin);
+    if (message==='invalid_dismissal_policy') return json({error:message},400,origin,allowedOrigin);
+    if (message==='dismissal_policy_overlaps_existing') return json({error:message},409,origin,allowedOrigin);
+    if (message==='dismissal_policy_class_unavailable' || message==='dismissal_policy_unavailable') return json({error:message},422,origin,allowedOrigin);
+    if (message==='active_academic_year_unavailable') return json({error:message},422,origin,allowedOrigin);
     if (['admission_completion_conflict','guardian_student_conflict','class_capacity_reached'].includes(message)) return json({error:message},409,origin,allowedOrigin);
     if (['invalid_transition','application_not_accepted','admission_completion_required','student_not_available','class_not_found','invalid_parent_account','invalid_guardian_request','invalid_admission_request'].includes(message)) return json({error:message},422,origin,allowedOrigin);
     const pickupConflictCodes = new Set([

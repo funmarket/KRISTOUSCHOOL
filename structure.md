@@ -18,6 +18,15 @@ in `domains/family.ts`. UI subcomponents consume typed adapters; schoolOperation
 a pure barrel. Telegram adds bounded transport dispatch to these same RPCs and existing
 authenticated-role policy, without another identity/session or business owner.
 
+Pickup dismissal-policy administration follows that same transport boundary: Browser
+uses the Pickup domain adapter with direct Supabase RPCs, while Telegram uses enumerated
+`telegram-private-ops` operations for policy reads/writes and a narrow active-class
+projection. Both paths reach the existing canonical policy RPCs, whose server-side checks
+remain authoritative. A Telegram host without launch `initData` fails closed and cannot
+fall through to anonymous PostgREST. Telegram Pickup refresh remains polling because
+Telegram has no Supabase Auth identity for a private Realtime subscription; this is an
+explicit transport capability difference, not a second Pickup data owner.
+
 ---
 
 ## 0. Purpose and authority of this document
