@@ -192,9 +192,11 @@ reset role;
 select extensions.is((select state from public.pickup_cycles where student_id='10000000-0000-4000-9500-000000000030' order by created_at desc limit 1),'RELEASED','RELEASED remains a physical handoff after reconciliation');
 
 -- Build parent-arrived and newly-cancelled examples for R3 read-model coverage.
+select set_config('test.r3_arrived_cycle_id',(select cycle_id::text from public.pickup_cycles
+  where student_id='10000000-0000-4000-9500-000000000031' and state='WAITING' order by created_at desc limit 1),true);
 select set_config('request.jwt.claim.sub','10000000-0000-4000-9500-000000000006',true);
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-9500-000000000006","role":"authenticated"}',true); set local role authenticated;
-select extensions.is((public.parent_arrived((select cycle_id from public.pickup_cycles where student_id='10000000-0000-4000-9500-000000000031' and state='WAITING'),'10000000-0000-4000-9500-000000000071','10000000-0000-4000-9500-000000000390',1)->>'state'),'PARENT_ARRIVED','parent arrival command establishes the read-model arrived state');
+select extensions.is((public.parent_arrived(current_setting('test.r3_arrived_cycle_id')::uuid,'10000000-0000-4000-9500-000000000071','10000000-0000-4000-9500-000000000390',1)->>'state'),'PARENT_ARRIVED','parent arrival command establishes the read-model arrived state');
 reset role;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-9500-000000000003',true);
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-9500-000000000003","role":"authenticated"}',true); set local role authenticated;

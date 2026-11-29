@@ -471,3 +471,14 @@ db:test` could not proceed because `supabase start` is not running
 Migration replay, pgTAP, and generated-type parity therefore remain unverified
 locally and must be validated by the isolated GitHub workflow. No hosted
 database or Edge Function was changed.
+
+The first PR #57 workflow run confirmed successful isolated migration replay,
+TypeScript generation, type upload, lint, application tests and build, then
+found database integration failures in catalog parity, legacy staff-board row
+counts, a protected test-fixture lookup, and the G6 handoff detail projection.
+The follow-up removes an unnecessary public schedule helper, keeps the existing
+`pickup_resolve_schedule` authority, separates class summaries from cycle
+assertions, moves fixture lookup before the authenticated role switch, and
+preserves the existing early-departure handoff detail fields. These corrections
+are committed for a fresh full workflow run; database/pgTAP acceptance remains
+pending that run.

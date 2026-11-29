@@ -2,51 +2,6 @@
 -- The timestamp follows R2 (20261129173239) so clean migration replay respects dependencies.
 begin;
 
-create or replace function public.pickup_resolve_class_schedule(p_class_id uuid,p_school_date date)
-returns jsonb
-language plpgsql stable security definer set search_path=public,pg_temp as $$
-declare v_base jsonb; v_override public.class_session_timing_overrides%rowtype;
-begin
-  if p_class_id is null or p_school_date is null then
-    return jsonb_build_object('status','UNAVAILABLE','reasonCode','schedule_unavailable','timezone','Africa/Tunis');
-  end if;
-  v_base := public.pickup_class_timing_base(p_class_id,p_school_date);
-  if v_base->>'status' <> 'AVAILABLE' then
-    return jsonb_build_object('status','UNAVAILABLE','reasonCode',coalesce(v_base->>'reasonCode','schedule_unavailable'),'timezone','Africa/Tunis');
-  end if;
-  select * into v_override from public.class_session_timing_overrides
-   where class_id=p_class_id and school_date=p_school_date and active;
-  return v_base || jsonb_build_object(
-    'status','AVAILABLE','classId',p_class_id,'timezone','Africa/Tunis',
-    'opensAt',coalesce(v_override.effective_opens_at,(v_base->>'opensAt')::time),
-    'closesAt',coalesce(v_override.effective_closes_at,(v_base->>'closesAt')::time)
-  );
-end;
-$$;
-revoke all on function public.pickup_resolve_class_schedule(uuid,date) from public,anon,authenticated;
-
--- Preserve the existing pupil resolver contract while sharing the class-level schedule selector.
-create or replace function public.pickup_resolve_schedule(p_student_id uuid,p_school_date date)
-returns jsonb language plpgsql stable security definer set search_path=public,pg_temp as $$
-declare v_membership public.student_class_memberships%rowtype; v_schedule jsonb;
-begin
-  if p_student_id is null or p_school_date is null then
-    return jsonb_build_object('status','UNAVAILABLE','reasonCode','schedule_unavailable');
-  end if;
-  select m.* into v_membership from public.student_class_memberships m
-   join public.school_classes c on c.id=m.class_id and c.academic_year_id=m.academic_year_id
-   where m.student_id=p_student_id and m.started_at<=p_school_date
-     and (m.ended_at is null or m.ended_at>=p_school_date)
-     and (m.status='ACTIVE' or m.ended_at is not null)
-   order by m.started_at desc,m.id limit 1;
-  if not found then return jsonb_build_object('status','UNAVAILABLE','reasonCode','schedule_unavailable'); end if;
-  v_schedule:=public.pickup_resolve_class_schedule(v_membership.class_id,p_school_date);
-  if v_schedule->>'status'<>'AVAILABLE' then return v_schedule; end if;
-  return v_schedule || jsonb_build_object('membershipId',v_membership.id);
-end;
-$$;
-revoke all on function public.pickup_resolve_schedule(uuid,date) from public,anon,authenticated;
-
 -- Return one row for every active, verified parent-child link. A cycle is optional;
 -- read_model remains authoritative for today's child status and action eligibility.
 drop function public.get_pickup_parent_board();
@@ -89,7 +44,7 @@ begin
     left join lateral (select e.* from public.get_pickup_student_eligibility(l.id,v_date) e) eligibility on true
     left join public.student_class_memberships m on m.id=eligibility.membership_id
     left join public.school_classes cl on cl.id=m.class_id
-    left join lateral (select public.pickup_resolve_class_schedule(m.class_id,v_date) sch) sched on true
+    left join lateral (select public.pickup_resolve_schedule(l.id,v_date) sch) sched on true
     left join lateral (
       select c.* from public.pickup_cycles c where c.student_id=l.id and c.school_date=v_date
       order by c.created_at desc,c.cycle_id desc limit 1
@@ -206,7 +161,14 @@ begin
         where r.class_id=c.id and r.academic_year_id=c.academic_year_id and r.school_date=v_date and r.status='SUBMITTED') attendance_submitted,
       (select count(*)::int from public.pickup_cycles pc where pc.class_id=c.id and pc.school_date=v_date and pc.state<>'CANCELLED') cycle_count,
       (select count(*)::int from public.pickup_cycles pc where pc.class_id=c.id and pc.school_date=v_date and pc.state='RELEASED') released_count
-    from authorized_classes c cross join lateral (select public.pickup_resolve_class_schedule(c.id,v_date) sch) s
+    from authorized_classes c
+    cross join lateral (select public.pickup_class_timing_base(c.id,v_date) base) b
+    left join lateral (select o.effective_opens_at,o.effective_closes_at from public.class_session_timing_overrides o
+      where o.class_id=c.id and o.school_date=v_date and o.active limit 1) timing on true
+    cross join lateral (select case when b.base->>'status'='AVAILABLE' then b.base || jsonb_build_object(
+      'opensAt',coalesce(timing.effective_opens_at,(b.base->>'opensAt')::time),
+      'closesAt',coalesce(timing.effective_closes_at,(b.base->>'closesAt')::time),'timezone','Africa/Tunis')
+      else b.base end sch) s
   ), summary as (
     select cs.*,
       case when cs.schedule->>'status'<>'AVAILABLE' then 'NO_SCHEDULE'
@@ -251,9 +213,22 @@ begin
     left join public.authorized_pickup_persons person on person.id=c.collector_id
     cross join lateral (select public.pickup_resolve_schedule(c.student_id,v_date) sch) sched
     left join lateral (select e.eligible,e.reason_code from public.get_pickup_student_eligibility(c.student_id,v_date) e) el on true
-    left join lateral (select jsonb_build_object('id',e.id,'status',e.status,'collectorId',e.collector_id,'reason',e.reason,
-      'requestedPickupAt',e.requested_pickup_at,'createdAt',e.created_at) data from public.early_departure_requests e
-      where e.student_id=c.student_id and e.school_date=v_date order by e.created_at desc,e.id desc limit 1) ed on true
+    left join lateral (
+      select jsonb_build_object(
+        'id',e.id,'studentId',e.student_id,'schoolDate',e.school_date,'collectorId',e.collector_id,
+        'collectorLabel',coalesce(collector.display_name,''),'reason',e.reason,
+        'requestedPickupAt',e.requested_pickup_at,'status',e.status,'version',e.version,
+        'requestedByLabel',coalesce(requester.full_name,requester.username),
+        'reviewedByLabel',coalesce(reviewer.full_name,reviewer.username),'reviewedAt',e.reviewed_at,
+        'reviewReason',e.review_reason,'releasedByLabel',coalesce(releaser.full_name,releaser.username),
+        'completedAt',e.completed_at,'handoffNotes',e.handoff_notes,'createdAt',e.created_at
+      ) data from public.early_departure_requests e
+      left join public.authorized_pickup_persons collector on collector.id=e.collector_id
+      left join public.profiles requester on requester.id=e.requested_by
+      left join public.profiles reviewer on reviewer.id=e.reviewed_by
+      left join public.profiles releaser on releaser.id=e.released_by_user_id
+      where e.student_id=c.student_id and e.school_date=v_date order by e.created_at desc,e.id desc limit 1
+    ) ed on true
     where c.school_date=v_date and c.state<>'CANCELLED'
   )
   select * from rows_out order by class_label,student_label nulls first,cycle_id nulls first;
