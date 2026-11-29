@@ -61,6 +61,16 @@ The approved master consolidates task order/dependencies; it does not replace pr
 - Do not describe partial/demo behavior as secure, complete, tested, or deployed.
 - Avoid monolithic services, handlers, SQL migrations, stores, or generic modules that own unrelated domains.
 
+### Owner-protected Telegram ↔ Web account connection
+
+The Product Owner confirmed on 2026-11-29 that the existing Telegram WebApp connection to its explicitly linked Web account works. Treat that established connection and its account-linking/re-entry behavior as a protected baseline. **Do not alter, replace, simplify, or redeploy its auth/link path as part of unrelated work.**
+
+This protected boundary includes the explicit Web-started link challenge, signed Telegram `initData` validation, atomic `claim_telegram_account_link` claim, `telegram_identities.user_id` mapping, linked-account resolution and approval checks, and the established re-entry/cache/session behavior. Relevant owners include `src/lib/telegramAuth.ts`, `src/lib/auth.ts`, `src/lib/telegram.ts`, `src/components/navbar/NavbarTelegramDialog.tsx`, `supabase/functions/telegram-auth/`, `supabase/functions/telegram-link-challenge/`, the account-link migration/RPC, and their tests. This list identifies the boundary; it does not authorize edits to any of these files.
+
+Do not introduce phone/email/name-based matching, automatic linking, a second Telegram identity or user, a new session/auth design, or account-link changes to solve a domain feature or UI parity issue. `telegram-private-ops` is a separate private-domain transport: a narrowly scoped domain-parity change may use it to reach canonical domain operations, but must leave the protected account connection and linking behavior unchanged.
+
+If a task appears to require changing this boundary, **stop**. Proceed only after a new explicit Product Owner instruction identifies the exact link/auth behavior allowed to change. General requests for Telegram/Web parity, UI consistency, Pickup fixes, or “cleanup” do not authorize a connection or linking redesign. Preserve the existing link/re-entry regression coverage and require an explicit Web-to-Telegram link plus linked-account re-entry check for any Owner-authorized change.
+
 ## 4. Change and verification discipline
 
 For each task, make the smallest complete change within the Owner's actual authorized scope. For implementation, trace authoritative source through affected consumers and tests. Use test-first development where useful. Do not weaken tests to make a change pass. Identify affected authorities: product behavior in `requirements.md`, architecture in `structure.md`, data authority in `docs/CANONICAL_MODEL.md`, decisions in `docs/DECISIONS.md`, method in `docs/LIVING_BUILD_PLAN.md`, and evidence in `progress.md`. Identification is not permission to edit them all.
