@@ -355,7 +355,8 @@ select set_config('request.jwt.claims','{"sub":"00000000-0000-4000-9000-00000002
 set local role authenticated;
 select public.provision_pickup_cycles();
 reset role;
-select extensions.is((select count(*)::integer from public.pickup_cycles where student_id in ('00000000-0000-4000-9000-000000020130','00000000-0000-4000-9000-000000020131')),0,'provision_pickup_cycles skips students with COMPLETED early departures');
+select extensions.is((select count(*)::integer from public.pickup_cycles where student_id in ('00000000-0000-4000-9000-000000020130','00000000-0000-4000-9000-000000020131') and state in ('WAITING','PARENT_ARRIVED')),0,'provision_pickup_cycles does not reactivate students with COMPLETED early departures');
+select extensions.ok(exists(select 1 from public.pickup_cycles where student_id='00000000-0000-4000-9000-000000020130' and state='CANCELLED') and exists(select 1 from public.pickup_cycles where student_id='00000000-0000-4000-9000-000000020130' and state='RELEASED'),'completed early departure preserves cancelled queue history and separate physical handoff history');
 select extensions.is((select state from public.pickup_cycles where student_id='00000000-0000-4000-9000-000000020135'),'WAITING','provision_pickup_cycles creates WAITING cycle for uncompleted G6 pupil');
 
 -- 5. Cycle-coupled completion on WAITING cycle (pupil 5) and PARENT_ARRIVED cycle (pupil 6) + board projection checks.

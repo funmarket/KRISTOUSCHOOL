@@ -180,9 +180,10 @@ select public.replace_pickup_dismissal_policy('10000000-0000-4000-9500-000000000
 reset role;
 select extensions.is((select state from public.pickup_cycles where student_id='10000000-0000-4000-9500-000000000030' and state='PARENT_ARRIVED'),'PARENT_ARRIVED','policy replacement preserves PARENT_ARRIVED custody');
 select extensions.is((select count(*)::int from public.pickup_cycles where student_id='10000000-0000-4000-9500-000000000032' and state='WAITING'),1,'policy replacement provisions against the new active revision');
+select set_config('test.r2_arrived_cycle_id',(select cycle_id::text from public.pickup_cycles where student_id='10000000-0000-4000-9500-000000000030' and state='PARENT_ARRIVED'),true);
 select set_config('request.jwt.claim.sub','10000000-0000-4000-9500-000000000001',true);
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-9500-000000000001","role":"authenticated"}',true); set local role authenticated;
-select extensions.is((public.release_pupil((select cycle_id from public.pickup_cycles where student_id='10000000-0000-4000-9500-000000000030' and state='PARENT_ARRIVED'),'10000000-0000-4000-9500-000000000070','10000000-0000-4000-9500-000000000302',2,true,'Confirmed after schedule change')->>'code'),'pupil_released','arrived pupil remains releasable after policy revision replacement');
+select extensions.is((public.release_pupil(current_setting('test.r2_arrived_cycle_id')::uuid,'10000000-0000-4000-9500-000000000070','10000000-0000-4000-9500-000000000302',2,true,'Confirmed after schedule change')->>'code'),'pupil_released','arrived pupil remains releasable after policy revision replacement');
 reset role;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-9500-000000000001',true);
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-9500-000000000001","role":"authenticated"}',true); set local role authenticated;
