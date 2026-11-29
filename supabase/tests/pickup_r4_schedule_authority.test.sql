@@ -56,7 +56,7 @@ select extensions.ok(pg_temp.save_r4_ref('own_class',(public.create_pickup_dismi
   '08:00','23:59',(clock_timestamp() at time zone 'Africa/Tunis')::date,null,'R4 homeroom class policy')->>'policyId')::uuid) is not null,
   'active homeroom Teacher can create a weekly policy for their own class');
 select extensions.is((select count(*)::integer from jsonb_array_elements(public.list_pickup_dismissal_policies(false)) p
-  where p->>'classId'='10000000-0000-4000-9400-000000000020' or p->>'classId' is null),2,
+  where p->>'classId'='10000000-0000-4000-9400-000000000020' or p->>'classId' is null),3,
   'homeroom Teacher sees own class policies and read-only schoolwide defaults');
 select extensions.throws_ok($$select public.create_pickup_dismissal_policy(null::uuid,2::smallint,'08:00','15:00','2030-01-01',null,'Teacher schoolwide attempt')$$,
   'P0001','pickup_app_admin_required','Teacher cannot create a schoolwide default');
@@ -71,6 +71,10 @@ set local role authenticated;
 select public.create_pickup_dismissal_policy('10000000-0000-4000-9400-000000000021',
   extract(dow from (clock_timestamp() at time zone 'Africa/Tunis')::date)::smallint,
   '08:00','23:59',(clock_timestamp() at time zone 'Africa/Tunis')::date,null,'R4 other class policy');
+select pg_temp.save_r4_ref('cross_class',(public.create_pickup_dismissal_policy(
+  '10000000-0000-4000-9400-000000000020',
+  ((extract(dow from (clock_timestamp() at time zone 'Africa/Tunis')::date)::integer+1)%7)::smallint,
+  '08:00','23:59',(clock_timestamp() at time zone 'Africa/Tunis')::date,null,'R4 cross-class active policy')->>'policyId')::uuid);
 select extensions.throws_ok($$select public.create_pickup_dismissal_policy(null::uuid,0::smallint,'09:00','16:00','2030-02-01','2030-03-01','R4 overlap rejection')$$,
   'P0001','dismissal_policy_overlaps_existing','overlapping active policies are rejected');
 reset role;
@@ -87,7 +91,7 @@ reset role;
 
 select pg_temp.set_r4_actor('10000000-0000-4000-9400-000000000005');
 set local role authenticated;
-select extensions.throws_ok($$select public.replace_pickup_dismissal_policy((select ref_id from pg_temp.r4_refs where ref_key='own_class'),'08:00','15:00','2030-01-01',null,'Cross-class replace')$$,
+select extensions.throws_ok($$select public.replace_pickup_dismissal_policy((select ref_id from pg_temp.r4_refs where ref_key='cross_class'),'08:00','15:00','2030-01-01',null,'Cross-class replace')$$,
   'P0001','dismissal_policy_authority_required','homeroom Teacher cannot replace another class policy');
 select extensions.throws_ok($$select public.adjust_class_session_timing('10000000-0000-4000-9400-000000000020',0,0,'10000000-0000-4000-9400-000000000094',null,'R4 cross-class reset')$$,
   'P0001','timing_authority_required','homeroom Teacher cannot reset another class timing');

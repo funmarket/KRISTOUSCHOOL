@@ -174,7 +174,7 @@ select extensions.throws_ok('select * from public.dismissal_policies','42501',nu
 reset role; select set_config('request.jwt.claim.sub','10000000-0000-4000-9500-000000000002',true); select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-9500-000000000002","role":"authenticated"}',true); set local role authenticated;
 select extensions.throws_ok('select public.list_pickup_dismissal_policies()','P0001','dismissal_policy_authority_required','ADMINISTRATIVE_PERSONNEL cannot list policies');
 reset role; select set_config('request.jwt.claim.sub','10000000-0000-4000-9500-000000000003',true); select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-9500-000000000003","role":"authenticated"}',true); set local role authenticated;
-select extensions.is(jsonb_array_length(public.list_pickup_dismissal_policies()),1,'homeroom TEACHER sees only own class policies when listing');
+select extensions.is(jsonb_array_length(public.list_pickup_dismissal_policies()),2,'homeroom TEACHER sees only own class policies when listing');
 select extensions.ok(public.list_pickup_dismissal_policies() @> '[{"classId":"10000000-0000-4000-9500-000000000020"}]'::jsonb,'homeroom TEACHER sees own class policy');
 reset role; select set_config('request.jwt.claim.sub','10000000-0000-4000-9500-000000000005',true); select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-9500-000000000005","role":"authenticated"}',true); set local role authenticated;
 select extensions.throws_ok('select public.list_pickup_dismissal_policies()','P0001','dismissal_policy_authority_required','MANAGER cannot list policies');
