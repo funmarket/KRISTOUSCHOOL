@@ -21,6 +21,8 @@ import {
 import { HOMEPAGE_COMMON_TEXT, pickText } from '../../../i18n/homepages.ts';
 import { PickupChildAvatar } from './PickupChildAvatar.tsx';
 import { PickupAdminControlsPanel } from './PickupAdminControlsPanel.tsx';
+import { PickupClassDaySummaries } from './PickupClassDaySummaries.tsx';
+import type { PickupStaffClassDay } from '../../../lib/domains/pickupTypes.ts';
 import {
   formatTunisPickupTime,
   getPickupBadgeMeta,
@@ -37,6 +39,7 @@ export interface PickupStaffQueueSectionProps {
   t: (key: TranslationKey) => string;
   currentRole: AccountRole;
   pickupCycles: PickupCycleRecord[];
+  classDaySummaries?: PickupStaffClassDay[];
   classesList?: { id: string; name: string }[];
   pickupAvailability: PickupAvailabilityStatus;
   pickupErrorCode?: PickupReasonCode | null;
@@ -60,7 +63,7 @@ export interface PickupStaffQueueSectionProps {
 }
 
 export const PickupStaffQueueSection: React.FC<PickupStaffQueueSectionProps> = ({
-  currentUserId, language, t, currentRole, pickupCycles, classesList = [], pickupAvailability,
+  currentUserId, language, t, currentRole, pickupCycles, classDaySummaries = [], classesList = [], pickupAvailability,
   pickupErrorCode = null, hasDismissalSchedule = null,
   pickupMutationState, isLoadingPickup, isProvisioningPickup, isUpdatingReleaseAuthority,
   pickupAdminNotice, pickupOutboxSummary, isLoadingPickupOutbox, isRetryingPickupOutbox,
@@ -85,11 +88,12 @@ export const PickupStaffQueueSection: React.FC<PickupStaffQueueSectionProps> = (
     for (const c of classesList) {
       if (c.id && c.name) map.set(c.id, c.name);
     }
+    for (const day of classDaySummaries) map.set(day.classId, day.className);
     for (const cycle of pickupCycles) {
       if (cycle.classId && cycle.className) map.set(cycle.classId, cycle.className);
     }
     return [...map.entries()].map(([id, name]) => ({ id, name }));
-  }, [classesList, pickupCycles]);
+  }, [classesList, pickupCycles, classDaySummaries]);
 
   const classScopedCycles = selectedClassId
     ? pickupCycles.filter((c) => c.classId === selectedClassId)
@@ -120,6 +124,7 @@ export const PickupStaffQueueSection: React.FC<PickupStaffQueueSectionProps> = (
 
   return (
     <div className="space-y-4" data-testid="pickup-staff-section">
+      <PickupClassDaySummaries items={classDaySummaries} language={language} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-bold text-sm text-gray-900 dark:text-white">{t('pickupBoard')}</h3>
         <div className="flex flex-wrap items-center gap-2">

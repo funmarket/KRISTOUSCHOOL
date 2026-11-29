@@ -19,6 +19,8 @@ export const PickupBoardView: React.FC = () => {
     childrenList,
     classesList,
     pickupCycles,
+    pickupParentChildren,
+    pickupStaffClasses,
     pickupAvailability,
     pickupError,
     pickupErrorCode,
@@ -214,6 +216,7 @@ export const PickupBoardView: React.FC = () => {
             t={t}
             userChildren={userChildren}
             pickupCycles={pickupCycles}
+            parentChildren={pickupParentChildren}
             pickupAvailability={pickupAvailability}
             pickupMutationState={pickupMutationState}
             isLoadingPickup={isLoadingPickup}
@@ -274,6 +277,7 @@ export const PickupBoardView: React.FC = () => {
             t={t}
             currentRole={currentRole}
             pickupCycles={pickupCycles}
+            classDaySummaries={pickupStaffClasses}
             classesList={classesList}
             pickupAvailability={pickupAvailability}
             pickupErrorCode={pickupErrorCode}

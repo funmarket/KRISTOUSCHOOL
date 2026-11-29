@@ -136,6 +136,25 @@ export const ParentChildrenOverviewPanel: React.FC<ParentChildrenOverviewPanelPr
                 </button>
               </div>
 
+              {child.pickupAttendanceState && (
+                <p className="mt-2.5 text-xs text-slate-600 dark:text-zinc-400" data-testid={`parent-child-attendance-${child.id}`}>
+                  {pickText({ ar: 'حضور اليوم: ', fr: 'Présence du jour : ', en: 'Today’s attendance: ', es: 'Today’s attendance: ', de: 'Today’s attendance: ', pt: 'Today’s attendance: ' }, language)}
+                  {pickText({
+                    NOT_MARKED: { ar: 'غير مسجل', fr: 'Non enregistrée', en: 'Not marked', es: 'Not marked', de: 'Not marked', pt: 'Not marked' },
+                    PRESENT: { ar: 'حاضر', fr: 'Présent', en: 'Present', es: 'Present', de: 'Present', pt: 'Present' },
+                    LATE: { ar: 'متأخر', fr: 'En retard', en: 'Late', es: 'Late', de: 'Late', pt: 'Late' },
+                    ABSENT: { ar: 'غائب', fr: 'Absent', en: 'Absent', es: 'Absent', de: 'Absent', pt: 'Absent' },
+                    EXCUSED: { ar: 'غياب بعذر', fr: 'Absence justifiée', en: 'Excused', es: 'Excused', de: 'Excused', pt: 'Excused' },
+                  }[child.pickupAttendanceState], language)}
+                </p>
+              )}
+              {child.pickupScheduleState === 'AVAILABLE' && child.pickupOpensAt && child.pickupClosesAt && (
+                <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400">
+                  {pickText({ ar: 'نافذة الخروج: ', fr: 'Sortie : ', en: 'Dismissal: ', es: 'Dismissal: ', de: 'Dismissal: ', pt: 'Dismissal: ' }, language)}
+                  {child.pickupOpensAt.slice(0, 5)} – {child.pickupClosesAt.slice(0, 5)} · Africa/Tunis
+                </p>
+              )}
+
               {child.pickupAuthorizedNames.length > 0 && (
                 <p className="mt-2.5 text-xs text-slate-600 dark:text-zinc-400">
                   {pickText(

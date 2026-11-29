@@ -103,7 +103,14 @@ export interface Child {
   photoUrl: string;
   medicalNotes?: string;
   pickupAuthorizedNames: string[];
+  pickupAttendanceState?: 'NOT_MARKED' | 'PRESENT' | 'LATE' | 'ABSENT' | 'EXCUSED';
+  pickupSchoolDate?: string;
+  pickupScheduleState?: 'AVAILABLE' | 'NO_SCHEDULE';
+  pickupOpensAt?: string | null;
+  pickupClosesAt?: string | null;
+  pickupCycleState?: 'WAITING' | 'PARENT_ARRIVED' | 'RELEASED' | 'CANCELLED' | null;
 }
+
 
 export interface ClassItem {
   id: string;
@@ -133,7 +140,7 @@ export type {
   PickupDurableState, PickupPresentationState, PickupWindowStatus,
   PickupAttendanceEligibility, PickupRevocationStatus, PickupOutboxStatus,
   PickupAvailabilityStatus, PickupBackendStatus, PickupReasonCode,
-  PickupAuthorizedCollectorSummary, PickupCycleRecord, PickupReadResult,
+  PickupAuthorizedCollectorSummary, PickupCycleRecord, PickupReadResult, PickupParentChildDay, PickupStaffClassDay,
   AnnounceArrivalInput, ConfirmReleaseInput, PickupCommandOutcome,
   PickupMutationEntry, PickupRecord,
 } from './lib/domains/pickup';

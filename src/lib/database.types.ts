@@ -2237,7 +2237,7 @@ isOneToOne: false
                            },
 "get_pickup_parent_board":
 { Args: Record<PropertyKey, never>; Returns: {
-              "arrival_actor_label": string,"arrival_at": string,"can_announce_arrival": boolean,"can_confirm_release": boolean,"class_id": string,"class_label": string,"collector_label": string,"collectors": Json,"cycle_id": string,"early_departure": Json,"eligibility_reason": string,"eligible": boolean,"release_actor_label": string,"release_at": string,"schedule_available": boolean,"school_date": string,"state": string,"student_id": string,"student_label": string,"version": number,"window_end": string,"window_start": string
+              "arrival_actor_label": string | null,"arrival_at": string | null,"can_announce_arrival": boolean,"can_confirm_release": boolean,"class_id": string | null,"class_label": string | null,"collector_label": string | null,"collectors": Json,"cycle_id": string | null,"early_departure": Json,"eligibility_reason": string | null,"eligible": boolean,"read_model": Json,"release_actor_label": string | null,"release_at": string | null,"schedule_available": boolean,"school_date": string,"state": string | null,"student_id": string,"student_label": string,"version": number | null,"window_end": string | null,"window_start": string | null
             }[]
                            },
 "get_pickup_schedule":
@@ -2245,7 +2245,7 @@ isOneToOne: false
                            },
 "get_pickup_staff_board":
 { Args: { "p_class_id"?: string }; Returns: {
-              "arrival_actor_label": string,"arrival_at": string,"can_announce_arrival": boolean,"can_confirm_release": boolean,"class_id": string,"class_label": string,"collector_label": string,"collectors": Json,"cycle_id": string,"early_departure": Json,"eligibility_reason": string,"eligible": boolean,"release_actor_label": string,"release_at": string,"schedule_available": boolean,"school_date": string,"state": string,"student_id": string,"student_label": string,"version": number,"window_end": string,"window_start": string
+              "arrival_actor_label": string | null,"arrival_at": string | null,"can_announce_arrival": boolean,"can_confirm_release": boolean,"class_id": string,"class_label": string,"collector_label": string | null,"collectors": Json,"cycle_id": string | null,"early_departure": Json,"eligibility_reason": string | null,"eligible": boolean,"read_model": Json,"release_actor_label": string | null,"release_at": string | null,"schedule_available": boolean,"school_date": string,"state": string | null,"student_id": string | null,"student_label": string | null,"version": number | null,"window_end": string | null,"window_start": string | null
             }[]
                            },
 "get_pickup_student_eligibility":

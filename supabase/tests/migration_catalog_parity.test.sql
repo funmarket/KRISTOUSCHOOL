@@ -55,7 +55,7 @@ pickup_routines(proname) as (
     ('get_enrollment_review_access'),('list_enrollment_applications'),('assign_existing_student_to_class'),
     ('list_student_guardians'),('review_student_guardian'),('family_reject_audit_mutation'),
     ('class_session_timing_events_immutable'),('pickup_class_timing_now'),('pickup_actor_can_manage_class_timing'),
-    ('pickup_class_timing_base'),('get_class_session_timing'),('adjust_class_session_timing'),('pickup_feed_attendance_register'),('list_pickup_dismissal_policies')
+    ('pickup_class_timing_base'),('pickup_resolve_class_schedule'),('get_my_school_context'),('get_class_session_timing'),('adjust_class_session_timing'),('pickup_feed_attendance_register'),('list_pickup_dismissal_policies')
 ),
 rel as (
   select format('%s.%s|%s|%s|%s|%s|%s|%s',n.nspname,c.relname,c.relkind,pg_get_userbyid(c.relowner),c.relrowsecurity,c.relforcerowsecurity,c.relpersistence,c.relispartition) s

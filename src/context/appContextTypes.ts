@@ -23,6 +23,8 @@ import type {
   PickupCycleRecord,
   PickupMutationEntry,
   PickupReadResult,
+  PickupParentChildDay,
+  PickupStaffClassDay,
   PickupReasonCode,
   PickupRecord,
   PublicContentEntry,
@@ -119,6 +121,8 @@ export interface AppContextType {
   messagesStatus: BackendOpStatus;
   messagesError: string | null;
   pickupCycles: PickupCycleRecord[];
+  pickupParentChildren: PickupParentChildDay[];
+  pickupStaffClasses: PickupStaffClassDay[];
   pickupRecords: PickupRecord[];
   pickupStatus: BackendOpStatus;
   pickupAvailability: PickupAvailabilityStatus;

@@ -369,13 +369,14 @@ test('G4 UI + 6-Language Coverage: fail-closed empty READY board, parent arrival
   dom.document.body.appendChild(container);
   const root = createRoot(container);
 
-  // 1. READY with empty cycles -> child badge shows UNKNOWN + noCycleNotice (never WAITING)
+  // 1. READY with child/day data and no cycle -> attendance status, never UNKNOWN/WAITING
   globalThis.__PICKUP_G4_UI_CTX__ = {
     currentUser: { id: 'p-1', username: 'p1', fullName: 'Amira', role: 'PARENT', accountStatus: 'APPROVED', linkedChildrenIds: [UUID_2] },
     currentRole: 'PARENT',
     childrenList: [{ id: UUID_2, fullName: 'Youssef Ben Ali', classId: UUID_3, className: 'CE1-A', level: 'CE1', birthDate: '2019-03-01', photoUrl: '', pickupAuthorizedNames: [] }],
     classesList: [],
     pickupCycles: [],
+    pickupParentChildren: [{ studentId: UUID_2, studentName: 'Youssef Ben Ali', classId: UUID_3, className: 'CE1-A', level: 'CE1', attendanceState: 'NOT_MARKED', schoolDate: '2026-11-26', scheduleState: 'NO_SCHEDULE', opensAt: null, closesAt: null, timezone: 'Africa/Tunis', cycleId: null, cycleState: null, earlyDeparture: null, collectors: [], disabledActionReason: 'ATTENDANCE_NOT_MARKED' }],
     pickupAvailability: 'READY',
     pickupError: null,
     pickupErrorCode: null,
@@ -391,8 +392,9 @@ test('G4 UI + 6-Language Coverage: fail-closed empty READY board, parent arrival
   };
 
   await act(async () => { root.render(React.createElement(PickupBoardView)); });
-  assert.equal(container.querySelector(`[data-testid="pickup-child-state-badge-${UUID_2}"]`).textContent, translations.en.pickupStateUnknown);
-  assert.ok(container.querySelector(`[data-testid="pickup-no-cycle-notice-${UUID_2}"]`));
+  assert.equal(container.querySelector(`[data-testid="pickup-child-state-badge-${UUID_2}"]`).textContent, 'Not marked present today');
+  assert.ok(container.querySelector(`[data-testid="pickup-child-day-${UUID_2}"]`));
+  assert.equal(container.querySelector(`[data-testid="pickup-no-cycle-notice-${UUID_2}"]`), null);
 
   // 2. Parent arrived receipt across all 6 languages + verify receipt button on UNKNOWN_OUTCOME
   const verifiedCalls = [];

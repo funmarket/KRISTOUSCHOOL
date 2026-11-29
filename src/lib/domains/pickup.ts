@@ -73,6 +73,8 @@ export type {
   PickupCommandUnavailable,
   PickupCommandUnknownOutcome,
   PickupCycleRecord,
+  PickupParentChildDay,
+  PickupStaffClassDay,
   PickupDurableState,
   PickupMutationEntry,
   PickupNotificationDeliveryStatus,
@@ -237,7 +239,7 @@ export function derivePickupPresentationState(
     return 'UNAVAILABLE';
   }
 
-  if (!cycle) return 'UNKNOWN';
+  if (!cycle) return 'UNAVAILABLE';
   if (cycle.state === 'RELEASED') return 'RELEASED';
   if (cycle.state === 'PARENT_ARRIVED') return 'PARENT_ARRIVED';
   if (cycle.windowStatus === 'UNAVAILABLE' || cycle.attendanceEligibility === 'UNAVAILABLE') return 'UNAVAILABLE';

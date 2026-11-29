@@ -1,3 +1,4 @@
+import type { PickupParentChildDay, PickupStaffClassDay } from './pickupReadModelTypes.ts';
 export type PickupDurableState = 'WAITING' | 'PARENT_ARRIVED' | 'RELEASED' | 'CANCELLED';
 
 export type PickupPresentationState =
@@ -140,11 +141,15 @@ export interface PickupRecord {
   authorizedPerson: string;
 }
 
+export type { PickupParentChildDay, PickupStaffClassDay } from './pickupReadModelTypes.ts';
+
 export interface PickupReadResult {
   ok: boolean;
   status: PickupBackendStatus;
   availability: PickupAvailabilityStatus;
   records: PickupCycleRecord[];
+  parentChildren?: PickupParentChildDay[];
+  staffClasses?: PickupStaffClassDay[];
   lastSyncedAt: string | null;
   errorCode?: PickupReasonCode;
   errorMessage?: string;

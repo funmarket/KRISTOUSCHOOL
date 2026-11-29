@@ -1,9 +1,9 @@
 # KRISTOU SCHOOL — REQUIREMENTS
 
 Status: **PRIMARY PRODUCT ACCEPTANCE CONTRACT**
-Revision: **2026-11-29 — R2 canonical class/day reconciliation**, reconciled with the Owner-approved **KRISTOU SCHOOL Master Execution Plan, revision 3**, saved as `KRISTOU_MASTER_EXECUTION_PLAN(1).txt`, SHA-256 `d0213cd47d3cbf94d749a7234a9ab29cc965448c0c39850f9d234978b053e3cd`.
+Revision: **2026-11-29 — R3 child/day Pickup read models**, reconciled with the Owner-approved **KRISTOU SCHOOL Master Execution Plan, revision 3**, saved as `KRISTOU_MASTER_EXECUTION_PLAN(1).txt`, SHA-256 `d0213cd47d3cbf94d749a7234a9ab29cc965448c0c39850f9d234978b053e3cd`.
 
-This file is the product behavior contract, not a progress ledger. The 2026-11-29 R1/R2 source packet authorizes only its bounded implementation and does not activate hosted Pickup or authorize deployment. Historical documentation-pause text is dated context, not a current prohibition. The master owns order/dependencies; this file owns behavior.
+This file is the product behavior contract, not a progress ledger. The 2026-11-29 R1/R2/R3 source packets authorize only their bounded implementation; they do not activate hosted Pickup or authorize deployment. Historical documentation-pause text is dated context, not a current prohibition. The master owns order/dependencies; this file owns behavior.
 
 This file defines what KRISTOU SCHOOL must do. It is a behavior/acceptance contract, not a progress ledger, implementation queue, migration plan, or architecture document.
 
@@ -1248,6 +1248,10 @@ Test:
 - child/teacher scope.
 
 ## Pickup
+
+Parent Pickup is child-first: every active verified parent-child relationship has a row for the Tunis school date even when no custody cycle exists. The read model reports class placement, `NOT_MARKED` / `PRESENT` / `LATE` / `ABSENT` / `EXCUSED`, schedule window and availability, current cycle/early-departure status, verified active collectors, and a machine-readable reason when arrival is disabled. A healthy zero-cycle response is not an unknown status.
+
+Staff Pickup is class-first: every active class authorized for the caller has an effective schedule and a truthful day state, including `NO_SCHEDULE`, `ATTENDANCE_NOT_SUBMITTED`, `QUEUE_EMPTY`, and `ALL_RELEASED` when there are no active queue rows. Server role and class scope remain authoritative. The My Kids directory uses the same Attendance and verified collector projection as Pickup.
 
 Mandatory coverage includes:
 
