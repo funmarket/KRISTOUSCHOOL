@@ -214,7 +214,7 @@ select set_config('request.jwt.claim.sub','10000000-0000-4000-9500-000000000006'
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-9500-000000000006","role":"authenticated"}',true); set local role authenticated;
 select extensions.is((select count(*)::int from public.get_pickup_parent_board()),7,'parent board returns every active verified linked child, including zero-cycle children');
 select extensions.is((select read_model->>'attendanceState' from public.get_pickup_parent_board() where student_id='10000000-0000-4000-9500-000000000034'),'NOT_MARKED','parent read model represents an unmarked attendance entry explicitly');
-select extensions.is((select read_model->>'attendanceState' from public.get_pickup_parent_board() where student_id='10000000-0000-4000-9500-000000000032'),'ABSENT','parent read model represents submitted absence');
+select extensions.is((select read_model->>'attendanceState' from public.get_pickup_parent_board() where student_id='10000000-0000-4000-9500-000000000036'),'ABSENT','parent read model represents submitted absence');
 select extensions.is((select read_model->>'attendanceState' from public.get_pickup_parent_board() where student_id='10000000-0000-4000-9500-000000000033'),'EXCUSED','parent read model represents excused attendance');
 select extensions.is((select read_model->>'cycleState' from public.get_pickup_parent_board() where student_id='10000000-0000-4000-9500-000000000031'),'PARENT_ARRIVED','parent read model represents announced arrival');
 select extensions.is((select read_model->>'cycleState' from public.get_pickup_parent_board() where student_id='10000000-0000-4000-9500-000000000030'),'RELEASED','parent read model represents completed handoff');
@@ -232,7 +232,7 @@ select set_config('request.jwt.claim.sub','10000000-0000-4000-9500-000000000001'
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-9500-000000000001","role":"authenticated"}',true); set local role authenticated;
 select extensions.ok(has_function_privilege('authenticated','public.get_pickup_parent_board()','EXECUTE'),'authenticated role can execute parent read RPC');
 select extensions.ok(not has_function_privilege('anon','public.get_pickup_parent_board()','EXECUTE'),'anon cannot execute parent read RPC');
-select extensions.ok(not has_function_privilege('authenticated','public.pickup_resolve_class_schedule(uuid,date)','EXECUTE'),'class schedule helper is private');
+select extensions.ok(to_regprocedure('public.pickup_resolve_class_schedule(uuid,date)') is null,'class schedule helper does not add a public RPC');
 reset role;
 
 select * from extensions.finish();
