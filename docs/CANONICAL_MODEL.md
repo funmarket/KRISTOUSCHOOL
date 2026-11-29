@@ -2,9 +2,9 @@
 
 Status: **ACTIVE DATA + AUTHORITY CONTRACT**
 
-Revision: **2026-11-14 — DOC-D3**. Repository: `funmarket/KRISTOUSCHOOL`. One school only.
+Revision: **2026-11-29 — R2 canonical class/day Pickup reconciliation**. Repository: `funmarket/KRISTOUSCHOOL`. One school only.
 
-This document defines canonical concepts, relationships, write owners and invariants. Accepted behavior is in [requirements.md](../requirements.md) (DOC-D1); architecture is in [structure.md](../structure.md) (DOC-D2). The Owner-approved **KRISTOU SCHOOL Master Execution Plan, revision 3**, saved as `KRISTOU_MASTER_EXECUTION_PLAN(1).txt`, SHA-256 `d0213cd47d3cbf94d749a7234a9ab29cc965448c0c39850f9d234978b053e3cd`, owns roadmap/dependencies. Dated implementation proof belongs in [progress.md](../progress.md); [docs/DECISIONS.md](DECISIONS.md) awaits its separate reconciliation.
+This document defines canonical concepts, relationships, write owners and invariants. Accepted behavior is in [requirements.md](../requirements.md) (DOC-D1); architecture is in [structure.md](../structure.md) (DOC-D2). The Owner-approved **KRISTOU SCHOOL Master Execution Plan, revision 3**, saved as `KRISTOU_MASTER_EXECUTION_PLAN(1).txt`, SHA-256 `d0213cd47d3cbf94d749a7234a9ab29cc965448c0c39850f9d234978b053e3cd`, owns roadmap/dependencies. Dated implementation proof belongs in [progress.md](../progress.md); durable architectural decisions are recorded in [docs/DECISIONS.md](DECISIONS.md).
 
 Only this document changes in DOC-D3. Requirements, structure and the master remain unchanged. Backend implementation is paused; no code, migration, account, function, infrastructure, publication, merge or deployment is commissioned. A conceptual name below is **not an installed table, approved SQL filename, RPC signature or instruction to create schema**.
 
@@ -950,6 +950,12 @@ All eight accepted additions have owners and invariants here: calendar/cancellat
 Only DOC-D3 is completed by this edit. PR #15 remains a separate corrective candidate with overlapping documentation; future authorized publication/rebase/merge must preserve these newer contracts and the accepted local requirements/structure edits. Do not restore historical phone-login/Attendance exclusions or deploy protected Telegram handlers for parity.
 
 Next proposed document: **docs/DECISIONS.md (DOC-D4)**, only upon explicit instruction. No automatic update to another document, master/progress, application, database, PR or deployment.
+
+## R2 — canonical class/day Pickup reconciliation
+
+`pickup_cycles` history distinguishes WAITING, PARENT_ARRIVED, RELEASED and CANCELLED. CANCELLED is a non-handoff terminal history row with cancellation reason/actor/time; it is not shown in live queue projections and does not satisfy release. A future eligible correction may create a separate active row for the same student/date, while unique constraints permit only one active cycle. RELEASED is written only by the verified physical-handoff RPC.
+
+Pickup owns `reconcile_pickup_class_day(class_id, school_date)`, serialized by the canonical class/date lock. It reads the submitted homeroom register, current eligibility/schedule and early-departure state; it cancels only WAITING cycles and preserves PARENT_ARRIVED/RELEASED. Attendance, policy changes, timing overrides, early-departure status changes and manual provisioning delegate to this owner. Cancellation of an early-departure request is authorized only for its Parent requester or authorized release staff.
 
 ## P1-DB — class Pickup window overlay and submitted-attendance orchestration
 

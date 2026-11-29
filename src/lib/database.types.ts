@@ -1053,14 +1053,14 @@ isOneToOne: false
                   ]
                 },"pickup_cycles": {
                   Row: {
-                    "academic_year_id": string,"arrival_actor_user_id": string | null,"arrival_at": string | null,"class_id": string,"collector_id": string | null,"created_at": string,"cycle_id": string,"dismissal_policy_id": string,"membership_id": string,"policy_revision": number,"release_actor_user_id": string | null,"release_at": string | null,"school_date": string,"state": string,"student_id": string,"version": number
+                    "academic_year_id": string,"arrival_actor_user_id": string | null,"arrival_at": string | null,"cancellation_reason": string | null,"cancelled_at": string | null,"cancelled_by": string | null,"class_id": string,"collector_id": string | null,"created_at": string,"cycle_id": string,"dismissal_policy_id": string,"membership_id": string,"policy_revision": number,"release_actor_user_id": string | null,"release_at": string | null,"school_date": string,"state": string,"student_id": string,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "academic_year_id": string,"arrival_actor_user_id"?: string | null,"arrival_at"?: string | null,"class_id": string,"collector_id"?: string | null,"created_at"?: string,"cycle_id"?: string,"dismissal_policy_id": string,"membership_id": string,"policy_revision": number,"release_actor_user_id"?: string | null,"release_at"?: string | null,"school_date": string,"state"?: string,"student_id": string,"version"?: number
+                    "academic_year_id": string,"arrival_actor_user_id"?: string | null,"arrival_at"?: string | null,"cancellation_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"class_id": string,"collector_id"?: string | null,"created_at"?: string,"cycle_id"?: string,"dismissal_policy_id": string,"membership_id": string,"policy_revision": number,"release_actor_user_id"?: string | null,"release_at"?: string | null,"school_date": string,"state"?: string,"student_id": string,"version"?: number
                   }
                   Update: {
-                    "academic_year_id"?: string,"arrival_actor_user_id"?: string | null,"arrival_at"?: string | null,"class_id"?: string,"collector_id"?: string | null,"created_at"?: string,"cycle_id"?: string,"dismissal_policy_id"?: string,"membership_id"?: string,"policy_revision"?: number,"release_actor_user_id"?: string | null,"release_at"?: string | null,"school_date"?: string,"state"?: string,"student_id"?: string,"version"?: number
+                    "academic_year_id"?: string,"arrival_actor_user_id"?: string | null,"arrival_at"?: string | null,"cancellation_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"class_id"?: string,"collector_id"?: string | null,"created_at"?: string,"cycle_id"?: string,"dismissal_policy_id"?: string,"membership_id"?: string,"policy_revision"?: number,"release_actor_user_id"?: string | null,"release_at"?: string | null,"school_date"?: string,"state"?: string,"student_id"?: string,"version"?: number
                   }
                   Relationships: [
                     {
@@ -1072,6 +1072,12 @@ isOneToOne: false
     },{
       foreignKeyName: "pickup_cycles_arrival_actor_user_id_fkey"
       columns: ["arrival_actor_user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pickup_cycles_cancelled_by_fkey"
+      columns: ["cancelled_by"]
 isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
@@ -2047,6 +2053,9 @@ isOneToOne: false
 "can_users_direct_message":
 { Args: { "p_recipient_id": string,"p_sender_id": string }; Returns: boolean
                            },
+"cancel_early_departure_request":
+{ Args: { "p_early_departure_id": string,"p_expected_version": number,"p_reason": string,"p_request_id": string }; Returns: Json
+                           },
 "cancel_school_calendar_event":
 { Args: { "p_event_id": string,"p_reason": string }; Returns: {
               "audience_mode": string,
@@ -2469,6 +2478,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"reconcile_pickup_class_day":
+{ Args: { "p_class_id": string,"p_school_date": string }; Returns: Json
+                           },
 "reinstate_pickup_release_authority":
 { Args: { "p_reason": string,"p_target_user_id": string }; Returns: Json
                            },

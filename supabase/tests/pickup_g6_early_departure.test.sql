@@ -2,7 +2,7 @@
 -- board projections, G5-B live-authority replay gate, and dblink concurrency races.
 create extension if not exists dblink;
 begin;
-select extensions.plan(79);
+select extensions.plan(80);
 
 select extensions.ok(has_function_privilege('authenticated','public.get_pickup_early_departures(uuid)','EXECUTE'),'authenticated can call early departures read RPC');
 select extensions.ok(has_function_privilege('authenticated','public.request_early_departure(uuid,uuid,text,uuid,timestamptz)','EXECUTE'),'authenticated can call request_early_departure RPC');
@@ -355,7 +355,7 @@ select set_config('request.jwt.claims','{"sub":"00000000-0000-4000-9000-00000002
 set local role authenticated;
 select public.provision_pickup_cycles();
 reset role;
-select extensions.is((select count(*)::integer from public.pickup_cycles where student_id in ('00000000-0000-4000-9000-000000020130','00000000-0000-4000-9000-000000020131')),0,'provision_pickup_cycles skips students with COMPLETED early departures');
+select extensions.is((select count(*)::integer from public.pickup_cycles where student_id in ('00000000-0000-4000-9000-000000020130','00000000-0000-4000-9000-000000020131') and state in ('WAITING','PARENT_ARRIVED')),0,'provision_pickup_cycles does not reactivate students with COMPLETED early departures');
 select extensions.is((select state from public.pickup_cycles where student_id='00000000-0000-4000-9000-000000020135'),'WAITING','provision_pickup_cycles creates WAITING cycle for uncompleted G6 pupil');
 
 -- 5. Cycle-coupled completion on WAITING cycle (pupil 5) and PARENT_ARRIVED cycle (pupil 6) + board projection checks.
@@ -388,7 +388,8 @@ select extensions.is((public.complete_early_departure_release(
 select extensions.is((select early_departure->>'handoffNotes' from public.get_pickup_staff_board('00000000-0000-4000-9000-000000020120') where student_id='00000000-0000-4000-9000-000000020135'),
   'Released from nurse office','staff board exposes completed early_departure handoffNotes');
 reset role;
-select extensions.is((select state from public.pickup_cycles where student_id='00000000-0000-4000-9000-000000020135'),'RELEASED','pupil 5 cycle is terminal RELEASED');
+select extensions.is((select count(*)::integer from public.pickup_cycles where student_id='00000000-0000-4000-9000-000000020135' and state='CANCELLED'),1,'pupil 5 retains the cancelled waiting-cycle history');
+select extensions.is((select count(*)::integer from public.pickup_cycles where student_id='00000000-0000-4000-9000-000000020135' and state='RELEASED'),1,'pupil 5 receives a distinct terminal RELEASED cycle after verified handoff');
 select extensions.is((select version from public.pickup_cycles where student_id='00000000-0000-4000-9000-000000020136'),3,'pupil 6 cycle incremented cleanly from PARENT_ARRIVED');
 select extensions.is((select count(*)::integer from public.pickup_events where student_id='00000000-0000-4000-9000-000000020136' and action='EARLY_DEPARTURE_COMPLETED'),1,'pupil 6 recorded EARLY_DEPARTURE_COMPLETED audit event');
 

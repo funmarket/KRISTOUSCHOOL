@@ -1,4 +1,4 @@
-export type PickupDurableState = 'WAITING' | 'PARENT_ARRIVED' | 'RELEASED';
+export type PickupDurableState = 'WAITING' | 'PARENT_ARRIVED' | 'RELEASED' | 'CANCELLED';
 
 export type PickupPresentationState =
   | PickupDurableState

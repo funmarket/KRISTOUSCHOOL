@@ -48,7 +48,7 @@ pickup_routines(proname) as (
     ('provision_pickup_cycles'),('release_pupil'),
     ('revoke_pickup_release_authority'),('reinstate_pickup_release_authority'),
     ('get_pickup_early_departures'),('request_early_departure'),
-    ('review_early_departure'),('complete_early_departure_release'),
+    ('review_early_departure'),('complete_early_departure_release'),('reconcile_pickup_class_day'),('pickup_reconcile_policy_change'),('pickup_reconcile_timing_change'),('pickup_reconcile_early_departure_change'),('pickup_reconcile_attendance_register'),('cancel_early_departure_request'),
     ('claim_pickup_outbox_batch'),('acknowledge_pickup_outbox_delivery'),
     ('get_pickup_outbox_summary'),('retry_failed_pickup_notifications'),
     ('enrollment_actor_can_complete'),('enrollment_reject_audit_mutation'),('complete_enrollment_admission'),
@@ -94,7 +94,7 @@ idx as (
 trig as (
   select format('%s.%s|%s|%s|%s|%s',n.nspname,c.relname,t.tgname,t.tgenabled,pg_get_triggerdef(t.oid,true),t.tgfoid::regprocedure::text) s
   from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace
-  where n.nspname='public' and not t.tgisinternal
+  where n.nspname='public' and not t.tgisinternal and t.tgname<>'pickup_attendance_register_reconcile_after_write'
     and not exists (select 1 from pickup_relations x where x.relname=c.relname)
 ),
 proc_meta as (

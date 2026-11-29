@@ -384,3 +384,70 @@ was blocked by the workspace proxy (HTTP CONNECT 403). No hosted Supabase mutati
 Edge Function deployment has occurred, so this preview still depends on the currently
 deployed gateway contract. No PR or live Telegram behavior has been verified. No next
 packet was started.
+
+## R1 no-session refresh and R2 class/day reconciliation (2026-11-29)
+
+Implementation candidate on `fix/r2-pickup-class-day-reconciliation`, branched
+from verified `origin/main` at `4dd27a898b3832d6e9e31771a345b52ed24aab85`.
+R1 focus/visibility refresh now retains a previously verified identity and
+hydrated school scope when `getSession()` transiently returns no session; explicit
+`SIGNED_OUT`, account changes and confirmed revocation remain clearing boundaries.
+Its regression covers retained user, children, classes and delayed-sync state, then
+confirms explicit sign-out clears them.
+
+R2 adds a private, class/date-advisory-locked Pickup reconciler driven by submitted
+homeroom attendance, active membership, current dismissal schedule and early-
+departure state. It provisions only eligible PRESENT/LATE pupils, retains cancelled
+WAITING history with actor/time/reason evidence, and preserves PARENT_ARRIVED and
+RELEASED custody. Attendance submission/correction, policy create/replacement,
+same-day timing adjustment/reset, early-departure state changes and manual
+provisioning converge on this reconciler. Cancellation of an early-departure
+request is allowed for its Parent requester or authorized release staff. Added
+pgTAP coverage includes eligibility, corrections, schedule ordering, timing
+adjust/reset, custody preservation, early departure and denial cases; the existing
+two-session runner now exercises reconciliation serialization.
+
+Source checks on this candidate: `npm run lint` exited 0;
+`npm test` passed 318/318; `npm run build` exited 0; standalone ARCH-08 passed
+4/4. The identity regression passed 7/7. Static SQL parsing accepted all 40
+migration statements, all 12 PL/pgSQL function bodies and all 120 pgTAP SQL
+statements. These do not substitute for a real database run.
+
+Local `supabase db reset` and PostgreSQL startup could not run: the pinned image
+failed to register because the Docker vfs reported `no space left on device`
+(`.evidence/logs/20261129T174825Z_r2-db-start-minimal.log`). Therefore local
+reset/pgTAP/type-generation/concurrency proof remains pending GitHub CI. This
+candidate does not modify hosted Supabase, deploy functions, change Telegram
+authentication/link/gateway sources, or claim production activation. PR creation
+is gated on successful CI against the pushed source.
+
+The first GitHub PR run then provided the required disposable-DB evidence and
+found three migration/test defects: the submitted-entry scan read the academic
+year from a non-existent attendance-entry column, the replacement event-action
+constraint omitted G7 outbox actions, and the R2 test invoked the private
+reconciler directly instead of testing through authorized provisioning. These
+are corrected in the follow-up source commit; the full workflow must pass again
+before this PR is ready for review.
+
+The second GitHub run confirmed the schema and G7 action corrections, then found
+remaining integration issues: legacy pgTAP fixture writes retained a Parent JWT and
+triggered policy/attendance reconciliation; early-departure completion attempted
+to mutate a WAITING row already cancelled on approval; and the new test still had
+two direct calls to the private reconciler. The follow-up now scopes policy,
+timing and attendance triggers to their actual authorized actors, tests policy
+replacement through its existing RPC, tests attendance reconciliation through
+the mutation trigger, and creates a separate RELEASED history row after an
+approved departure's cancelled WAITING row is physically handed off. This
+preserves CANCELLED as a terminal non-handoff state. A third full CI run is
+required to verify these changes.
+
+The third run replayed migrations and generated types, then pgTAP found that
+the existing insert guard permits only initial WAITING rows, which blocked the
+new authenticated early-departure RELEASED history row; a new timing assertion
+also queried private cycle storage under the authenticated role. The migration
+now narrows RELEASED insertion to a matching approved early-departure request,
+matching cancelled source cycle, and live release authority; the timing test
+assertions read from the fixture owner role. GitHub retried once after a separate
+runner port collision; the next full run is still required for acceptance.
+
+Subsequent database workflow runs exposed a stale early-departure test identity, verified the constrained request-to-handoff cycle relink, then passed the R2 pgTAP suite while catching legacy G6 expectations and a protected-table test read. The final workflow run passed on source commit `8bbbe50e67173c8d8c5fdbecee82aae370855226`: isolated Supabase startup and full migration reset, TypeScript generation and exact committed-type parity, all 20 pgTAP files (848 assertions), two-session Pickup concurrency, application and Telegram gateway tests, typecheck, and production build all succeeded (`https://github.com/funmarket/KRISTOUSCHOOL/actions/runs/46296467380`). Local `npm run lint`, `npm test` (318/318), `npm run build`, and `node --test tests/arch-08-global-invariants.test.mjs` (4/4) also exited 0 on the final code. The implementation and tests are on PR #56; hosted Supabase and Edge Functions remain untouched, and no next packet was started.

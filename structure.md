@@ -1523,9 +1523,4 @@ no second dismissal-policy selector or client clock is introduced. The private s
 clock dependency always uses clock_timestamp in production and has no client EXECUTE.
 
 Attendance retains its nine-argument save_attendance_register contract and all existing
-register authorization/version/correction behavior. After submitted entries are stored,
-it calls the private Pickup-owned pickup_feed_attendance_register. That helper reuses
-pickup_resolve_schedule/get_pickup_student_eligibility and inserts only missing cycles
-and matching events. It never updates/locks existing cycles explicitly. RPC-only reads
-and polling/refetch remain the frontend boundary; this packet adds no UI, Telegram
-proxy, worker change, Realtime publication or hosted deployment.
+register authorization/version/correction behavior. Attendance submission and corrections trigger the private Pickup-owned `reconcile_pickup_class_day` owner. Policy create/replace, timing adjust/reset, early-departure status transitions and `provision_pickup_cycles` use that same reconciler. It reads submitted homeroom attendance and current schedule/eligibility, serializes the class/date, preserves cycle history with CANCELLED for an ineligible WAITING pupil, and never rewrites PARENT_ARRIVED or RELEASED. A policy revision replacement does not prevent an already-arrived pupil from completing a verified handoff when current class, membership, attendance and collector checks pass. Parent requesters and authorized release staff may revoke an early-departure request. Telegram auth/link/gateway and UI ownership are unchanged; hosted deployment remains out of scope.

@@ -8,7 +8,7 @@ import type {
 
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-export const VALID_STATES = new Set<PickupDurableState>(['WAITING', 'PARENT_ARRIVED', 'RELEASED']);
+export const VALID_STATES = new Set<PickupDurableState>(['WAITING', 'PARENT_ARRIVED', 'RELEASED', 'CANCELLED']);
 
 export function isTelegramRuntime(): boolean {
   return isTelegramWebAppRuntime();

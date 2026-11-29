@@ -460,6 +460,80 @@ test('R1: transient profile failure preserves the last verified identity and rep
   dom.document.body.removeChild(container);
 });
 
+test('R1 follow-up: focus refresh without a session preserves the verified user and hydrated school scope', async () => {
+  let authChangeListener = null;
+  let sessionAvailable = true;
+
+  globalThis.__ARCH02_TG_INIT_DATA__ = null;
+  globalThis.__ARCH02_SUPABASE__ = {
+    auth: {
+      getSession: async () => ({
+        data: { session: sessionAvailable ? { user: { id: 'parent-no-session-refresh' } } : null },
+        error: null,
+      }),
+      onAuthStateChange: (cb) => {
+        authChangeListener = cb;
+        return { data: { subscription: { unsubscribe: () => {} } } };
+      },
+    },
+  };
+  globalThis.__ARCH02_AUTH__ = {
+    loadCanonicalUser: async (user) => ({
+      id: user.id,
+      username: 'parent.one',
+      fullName: 'Parent One',
+      role: 'PARENT',
+      accountStatus: 'APPROVED',
+      capabilities: ['PARENT'],
+    }),
+    signInAccount: async () => ({ user: { id: 'parent-no-session-refresh' } }),
+    signOutAccount: async () => {},
+    signUpAccount: async () => ({ session: null }),
+    createTelegramLinkChallenge: async () => ({ linkUrl: '' }),
+    authenticateTelegramInitData: async () => ({ user: null, linked: false }),
+  };
+
+  let identity = null;
+  function Probe() {
+    identity = useIdentity();
+    return null;
+  }
+  const container = dom.document.createElement('div');
+  dom.document.body.appendChild(container);
+  const root = createRoot(container);
+
+  await act(async () => {
+    root.render(React.createElement(IdentityProvider, null, React.createElement(Probe)));
+    await flushMicrotasks();
+  });
+  await act(async () => {
+    identity.patchCurrentUserAssignments('parent-no-session-refresh', {
+      linkedChildrenIds: ['child-a'],
+      assignedClassIds: ['class-a'],
+    });
+  });
+
+  sessionAvailable = false;
+  await act(async () => {
+    window.dispatchEvent(new Event('focus'));
+    await flushMicrotasks();
+  });
+
+  assert.equal(identity.currentUser?.id, 'parent-no-session-refresh');
+  assert.deepEqual(identity.currentUser?.linkedChildrenIds, ['child-a']);
+  assert.deepEqual(identity.currentUser?.assignedClassIds, ['class-a']);
+  assert.equal(identity.isAuthenticated, true);
+  assert.equal(identity.authError, 'sync_delayed');
+
+  await act(async () => {
+    await authChangeListener('SIGNED_OUT', null);
+  });
+  assert.equal(identity.currentUser, null);
+
+  await act(async () => root.unmount());
+  dom.document.body.removeChild(container);
+});
+
 test('R1: a late profile response cannot overwrite a newer authenticated identity', async () => {
   let authChangeListener = null;
   const deferred = new Map();

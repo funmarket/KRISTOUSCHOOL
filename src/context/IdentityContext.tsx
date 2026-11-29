@@ -281,6 +281,11 @@ export const IdentityProvider: React.FC<{
       }
     }
     if (!data.session?.user) {
+      const verifiedUser = currentUserRef.current;
+      if (verifiedUser) {
+        setAuthError(IDENTITY_SYNC_DELAYED);
+        return verifiedUser;
+      }
       invalidateProfileRequests();
       telegramIdentityUser.current = null;
       syncAccountIdentity(null);

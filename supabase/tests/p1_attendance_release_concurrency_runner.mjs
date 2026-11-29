@@ -129,7 +129,20 @@ try {
   assert.equal(sql(`select count(*) from public.pickup_events where class_id='${classId}' and action='CHILD_RELEASED';`), '1');
   assert.equal(sql(`select mark from public.attendance_entries where student_id='${id(30)}';`), 'PRESENT');
   console.log('PASS release wins: correction waits, custody retained, no duplicate cycles/events');
-  console.log('P1 concurrency: 5 scenarios passed, 0 deadlocks, committed-state assertions passed');
+
+  // R2: two independent authenticated operators race the delegated class/day reconciler.
+  // Provisioning must converge through the same advisory-locked Pickup owner.
+  await a.begin(1); await b.begin(1);
+  const reconcile = `public.provision_pickup_cycles(${today})`;
+  const firstReceipt = (await a.exec(`select ${reconcile};`)).at(-1);
+  const duplicateReconcile = b.exec(`select ${reconcile};`);
+  await blocked(b, a); await a.exec('commit;');
+  const secondReceipt = (await duplicateReconcile).at(-1); await b.exec('commit;');
+  assert.deepEqual(JSON.parse(secondReceipt), JSON.parse(firstReceipt));
+  assert.equal(sql(`select count(*) from public.pickup_cycles where class_id='${classId}' and school_date=${today} and state in ('WAITING','PARENT_ARRIVED');`), '1');
+  assert.equal(sql(`select count(*) from public.pickup_events where class_id='${classId}' and action='CYCLE_PROVISIONED';`), '2');
+  console.log('PASS R2 concurrent class/day reconciliation: real advisory-lock wait, same receipt, no duplicate active cycle/event');
+  console.log('Pickup concurrency: 6 scenarios passed, 0 deadlocks, committed-state assertions passed');
 } finally {
   for (const session of [a,b]) {
     try { await session.exec('rollback;'); } catch { /* preserve primary failure */ }

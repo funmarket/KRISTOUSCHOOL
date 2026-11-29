@@ -1,11 +1,11 @@
 # KRISTOU SCHOOL — ARCHITECTURAL DECISIONS
 
 Status: **ACTIVE ADR INDEX**
-Revision: **2026-11-14 — DOC-D4**
+Revision: **2026-11-29 — ADR-029 R2 canonical class/day Pickup reconciliation**
 
 This reconciliation follows the Owner-approved **KRISTOU SCHOOL Master Execution Plan, revision 3**, saved as `KRISTOU_MASTER_EXECUTION_PLAN(1).txt`, SHA-256 `d0213cd47d3cbf94d749a7234a9ab29cc965448c0c39850f9d234978b053e3cd`, and the accepted local [requirements.md](../requirements.md), [structure.md](../structure.md) and [CANONICAL_MODEL.md](CANONICAL_MODEL.md) revisions DOC-D1/D2/D3.
 
-**Only docs/DECISIONS.md changes. Backend implementation remains paused.** These ADRs record accepted decisions, not implementation permission, schema installation, live verification or GitHub publication. Other authorities await their individual reconciliation; no commit, push, PR change/merge, account action, database write, setting enablement or deployment is authorized here.
+The documentation-only status above was a dated DOC-D4 checkpoint. The exact Owner-authorized R1/R2 branch task now implements ADR-029 in source and local tests; it does not authorize hosted database mutation, deployment, or changes to Telegram auth/link/gateway.
 
 ## Reading and supersession
 
@@ -306,7 +306,7 @@ Rollover, promotion/retention/transfer/withdrawal and enrollment renewal use pre
 
 Compatible backend dependencies precede dependent frontend release. Verify actual installed schema/handler and deployed frontend version with recovery/forward-fix. No blind migration replay/history repair/db push or protected Telegram redeployment.
 
-**Dependencies:** Existing parity/governance closeout and each new feature apply this gate. F0-R1/R2, GOV-C1, OPS-01 and owning feature packets; backend implementation remains paused during DOC-D4.
+**Dependencies:** Existing parity/governance closeout and each new feature apply this gate. F0-R1/R2, GOV-C1, OPS-01 and owning feature packets; the historical pause refers to the DOC-D4 checkpoint.
 
 ## ADR-025 — Complete existing entry points through canonical owners and projections
 
@@ -448,3 +448,14 @@ A private server-clock dependency permits deterministic rollback/disposable-data
 tests without any public clock override. Real two-session tests verify lock waits,
 post-wait revocation, conflicting first writes, identical retries and attendance/release
 ordering. Hosted activation and frontend controls are separate release scopes.
+
+
+## ADR-029 — Canonical class/day Pickup reconciliation preserves custody history
+
+**Status:** Accepted for the Owner-authorized R2 source packet (2026-11-29).
+
+Pickup owns one idempotent class/date reconciler. It derives queue eligibility from a submitted homeroom attendance register, active membership, current dismissal schedule, and early-departure status. Attendance submission/correction, policy create/replacement, same-day timing adjust/reset, early-departure approve/reject/revoke/complete, and manual provisioning converge on this owner.
+
+`CANCELLED` is a non-handoff state used only to remove a previously WAITING pupil from the live queue while retaining the cycle and audit reason. A later eligible correction may create a new active cycle for the same student/date. `PARENT_ARRIVED` and `RELEASED` are preserved by reconciliation. Release after an arrived policy revision is allowed only when current date, schedule availability, class/membership, attendance eligibility, collector verification, and staff authority still pass. `RELEASED` remains evidence of actual physical handoff only. Parent requesters and authorized release staff may revoke an eligible early-departure request.
+
+This decision does not authorize hosted application or deployment. Telegram auth/link/re-entry and `telegram-private-ops` remain protected and unchanged.
